@@ -4,7 +4,21 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 ## [Unreleased]
 
-- The README and the repository's description say AI agents, on a TV or a monitor: agents do more than code.
+## [1.1.0] - 2026-12-03
+
+- A phone or a tablet held upright gets its own layout: the top bar keeps the count of who waits for you and puts
+  the buttons into a menu under ☰, the building fills the height, the camera comes to whoever waits for you (in the
+  free look too), and the recent events sit above the dialog. A TV and a monitor keep theirs: with the LimeZu packs,
+  1080p and 4K frames are the same pixel for pixel as in 1.0.0.
+- The free look's kitchen, meeting room and lounge are furnished: a fridge that opens, a sink, coffee, a vending
+  machine, water, small tables with chairs, a long table and boards, a wood stove and a fish tank, drawn in code
+  by `tools/draw_props.py`.
+- The camera's titles fit a narrow screen: one size smaller, then cut short.
+- `tools/capture.mjs --fps N` takes frames on a stepped clock from a fixed instant with a seeded random, so the
+  same command gives the same frames; `--dpr`, `--mobile`, `--js` and `--eval` for phones and layout checks.
+- README: the GIF at the top is the cozy office at 20 frames a second, with a line under it on how to get that
+  look; each LimeZu pack links to its own page; a section on phones. The README and the repository's description
+  say AI agents, on any screen.
 
 ## [1.0.0] - 2026-12-03
 

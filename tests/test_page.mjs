@@ -546,6 +546,27 @@ try {
   check('voices: two buttons for their level, titled in the screen\'s language', bar.titles, ['Stimmen leiser (↓, 2)', 'Stimmen lauter (↑, 8)']);
   check('voices: up and 8 raise them a tenth, down and 2 lower them; the button too', [bar.keys, bar.click], [[1, 2, 1, 0], 1]);
   check('voices: the top bar still on one line with the two buttons', bar.oneLine, true);
+  // a phone held upright: the waits stay in the bar, the buttons go into a menu, the building fills the height and the camera follows
+  const phone = await run(`
+    const f = document.createElement('iframe'); f.style.cssText = 'width:390px;height:844px;border:0'; f.src = '/index.html?demo&still&lang=en'; document.body.appendChild(f);
+    await new Promise((res) => { f.onload = res; }); await new Promise((res) => setTimeout(res, 1500));
+    const W = f.contentWindow, D = f.contentDocument, r = {}, shown = (el) => !!el && W.getComputedStyle(el).display !== 'none';
+    W.__fitHud();
+    const hud = D.getElementById('hud');
+    r.bar = [D.body.classList.contains('narrow'), shown(D.getElementById('c-wait')), shown(D.getElementById('ctl-more')), shown(D.getElementById('ctl')),
+      [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) <= hud.clientWidth];
+    D.getElementById('ctl-more').click(); r.open = [shown(D.getElementById('ctl')), D.getElementById('ctl-more').getAttribute('aria-expanded'), D.getElementById('ctl-more').getAttribute('aria-label')];
+    D.getElementById('c').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); r.closed = shown(D.getElementById('ctl'));
+    await new Promise((res) => setTimeout(res, 1500));
+    const pk = W.__office.peek(); r.fill = pk.scene.h * pk.scale > (pk.vh / pk.dpr) * 0.5 && pk.scale > pk.scene.fit * 1.5;
+    f.style.width = '1920px'; f.style.height = '1080px'; await new Promise((res) => setTimeout(res, 300)); W.__fitHud();
+    r.tv = [D.body.classList.contains('narrow'), shown(D.getElementById('ctl')), shown(D.getElementById('ctl-more'))];
+    f.remove();
+    return r;`);
+  check('phone: upright, the bar keeps the waits and a menu button, on one line', phone.bar, [true, true, true, false, true]);
+  check('phone: the menu opens under it and a tap elsewhere closes it', [phone.open, phone.closed], [[true, 'true', 'menu'], false]);
+  check('phone: the building fills the height, the camera on, not a thin strip', phone.fill, true);
+  check('phone: on a TV the same page has its buttons in the bar again', phone.tv, [false, true, false]);
   // the free set's people are drawn on the canvas: the same person in another look changes the picture at their place
   const drawn = await run(`
     const v = mk(); v.setModel(M([{ id: 'a', state: 'work', action: 'edit' }])); v.advance(3); v.stop();

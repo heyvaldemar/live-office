@@ -3,15 +3,17 @@
 [![CI](https://github.com/heyvaldemar/live-office/actions/workflows/ci.yml/badge.svg)](https://github.com/heyvaldemar/live-office/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/heyvaldemar/live-office/badge)](https://scorecard.dev/viewer/?uri=github.com/heyvaldemar/live-office)
 
-Your AI agents, on a TV or a monitor, as people at desks. What leaves the machine to draw them is one signed datagram of eight fields, and not one of those fields comes from a tool's input.
+Your AI agents, on any screen, as people at desks. What leaves the machine to draw them is one signed datagram of eight fields, and not one of those fields comes from a tool's input.
 
 Every AI agent session you run gets a desk in a pixel-art office. Its person walks in when the session starts, sits and types while the agent edits, stands at a terminal while it runs commands, raises a hand under an amber "!" when it waits for your permission or input, goes for coffee when it idles, and leaves when the session ends. A server room shows your servers' status, with optional read-only polling of Uptime Kuma or Healthchecks.
 
 No model calls, no cloud. The service is the Python standard library (asyncio): UDP in, HTTP and Server-Sent Events out. The page is one canvas with no dependencies and no build step.
 
-![A session walks in and starts typing, another raises a hand under an amber "!" and the camera comes to it; then time travel: tomorrow's neon night, the 1970s mainframe hall, the 1990s cubicles](docs/media/hero.gif)
+![A session walks in and sits down to type, another raises a hand under an amber "!" and the camera glides over to it, and one who is resting takes a coffee in the kitchen](docs/media/hero.gif)
 
-*The demo's made-up team, drawn with the LimeZu art packs. You buy those packs yourself; none of their art is in this repository (see [Art](#art)). This is what ships here, free:*
+**Get this look:** buy the LimeZu packs on itch.io ($12.50 at full price, $17.50 with the optional Exteriors) and run `tools/import_limezu.sh`. See [Art](#art).
+
+*The demo's made-up team, drawn with those packs; none of their art is in this repository. This is what ships here, free:*
 
 ![The free look that ships in this repository: the same made-up team at noon](docs/screenshots/free-day.png)
 
@@ -65,6 +67,14 @@ The office listens on 127.0.0.1 only. To reach it from a TV on your network, set
 
 On the screen, `F` is fullscreen and `T` cycles themes. `I` opens the wire panel: the last datagrams as they arrived, their size and delay, today's counts.
 
+## On a phone
+
+Held upright, a phone or a tablet gets its own layout. The top bar keeps the count of who waits for you, and the buttons go into a menu under ☰. The building fills the screen from the bar to the dialog, and the camera comes to whoever waits for you, in the free look too. The recent events sit above the dialog.
+
+<p align="center"><img src="docs/media/phones.png" width="560" alt="Two phones held upright: the LimeZu look at dusk and the free look at noon, each with the camera on the session that waits for you"></p>
+
+A TV and a monitor keep the layout they had: with the LimeZu packs, 1080p and 4K frames in headless Chrome are the same pixel for pixel as in 1.0.0. I checked the upright layout in headless Chrome with phone viewports of 375×812 and 390×844 and a tablet's 768×1024.
+
 ## Put a hook on a machine
 
 ```sh
@@ -83,7 +93,7 @@ The same hook serves Claude Code, Codex, Gemini CLI, Qwen Code, Crush, GitHub Co
 
 Two looks of the same office.
 
-**The free look is built in.** Characters and furniture come from Pixel Agents (MIT, © 2026 Pablo De Lucca, based on JIK-A-4's CC0 MetroCity characters). Everything else is drawn in code: the rooms, the light by the hour, the seasons, the holidays, the eras.
+**The free look is built in.** Characters, desks and most of the furniture come from Pixel Agents (MIT, © 2026 Pablo De Lucca, based on JIK-A-4's CC0 MetroCity characters). Everything else is drawn in code: the kitchen, the meeting room and the lounge (`tools/draw_props.py`), the rooms, the light by the hour, the seasons, the holidays, the eras.
 
 ![The same office and the same made-up team at noon: the free look on the left, the LimeZu look on the right](docs/media/free-vs-pack.png)
 
@@ -91,12 +101,12 @@ The LimeZu look, the one in the GIF at the top and most of the gallery, is cut f
 
 | Pack | Full price, read 2026-12-03 |
 |---|---|
-| Modern Office Revamped | $5.00 |
-| Modern Interiors, full version | pay what you want |
-| Modern User Interface | $6.00 |
-| Modern Exteriors (optional) | $5.00 |
+| [Modern Office Revamped](https://limezu.itch.io/modernoffice) | $5.00 |
+| [Modern Interiors](https://limezu.itch.io/moderninteriors), full version | pay what you want, $1.50 or more |
+| [Modern User Interface](https://limezu.itch.io/modernuserinterface) | $6.00 |
+| [Modern Exteriors](https://limezu.itch.io/modernexteriors) (optional: the houses across the street, a pigeon on the sill) | $5.00 |
 
-The free version of Modern Interiors is non-commercial and not enough. Several packs were on sale the day I read these prices; the itch.io page is the source, not this table. LimeZu's licence allows use in any project, forbids redistribution and requires credit, so with this look the page shows "Art: LimeZu · limezu.itch.io".
+The free version of Modern Interiors is non-commercial and not enough. Three of the packs were on sale the day I read these prices, until 2026-12-04 18:00 UTC; the itch.io page is the source, not this table. LimeZu's licence allows use in any project, forbids redistribution and requires credit, so with this look the page shows "Art: LimeZu · limezu.itch.io".
 
 ```sh
 tools/import_limezu.sh ~/Downloads/limezu
@@ -166,7 +176,7 @@ hook/          live_office_hook.py, merge_settings.py, install.py
 service/       server.py, Dockerfile, compose.yml (the quick start), config.example.json
 web/           index.html, office.js (renderer), live.js, assets.js (free art), voices.js, music.js
 tts/           the speech server
-tools/         wire_check.py, init_config.py, import_limezu.sh, fake_events.py, capture.mjs
+tools/         wire_check.py, init_config.py, import_limezu.sh, fake_events.py, capture.mjs, draw_props.py
 tests/
 compose.yaml   SCHEMA.md   THIRD_PARTY.md   docs/threat-model.md
 ```

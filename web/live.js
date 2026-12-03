@@ -81,23 +81,35 @@
   const ICON_QUIET = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 3h2l2-2v6L2 5H0zM5 3.5h3v1H5z"/></svg>';
   const ICON_LOUD = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 3h2l2-2v6L2 5H0zM5 3.5h3v1H5zM6 2.5h1v3H6z"/></svg>';
   const ICON_VOICE = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h6v1h1v4H7v1H4L2 8V6H1V5H0V1h1zM2 2h4v1H2zM2 4h3v1H2z" fill-rule="evenodd"/></svg>';
+  const ICON_MENU = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 1h8v1H0zM0 3.5h8v1H0zM0 6h8v1H0z"/></svg>';
   const ICON_EXIT = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h1v3H0V2h2zM5 0h1v2h2v1H5zM0 5h3v3H2V6H0zM5 5h3v1H6v2H5z"/></svg>';
   function controls() {
     if ($('ctl') || !$('clock')) return;
     const st = document.createElement('style');
-    st.textContent = '#ctl { pointer-events: auto; transition: opacity .35s; } #ctl .ctl { font: inherit; cursor: pointer; line-height: 1; min-width: 2.4em; display: inline-flex; align-items: center; justify-content: center; }'
-      + ' #ctl .ctl:focus-visible { outline: .2em solid #ffd76a; outline-offset: .15em; } #ctl .gap { width: .4em; }'
+    st.textContent = '#ctl { pointer-events: auto; transition: opacity .35s; } #ctl .ctl, #ctl-more { font: inherit; cursor: pointer; line-height: 1; min-width: 2.4em; display: inline-flex; align-items: center; justify-content: center; }'
+      + ' #ctl .ctl:focus-visible, #ctl-more:focus-visible { outline: .2em solid #ffd76a; outline-offset: .15em; } #ctl .gap { width: .4em; }'
       + ' body.quiet #ctl { opacity: 0; pointer-events: none; } body.quiet, body.quiet canvas { cursor: none; }'
       // the licensed set's buttons (Modern UI): icon buttons at 16 art px, text on a 24x14 plate, both at the UI's pixel
       + ' #ctl .ctl.ic { width: 2em; height: 2em; min-width: 0; padding: 0 !important; border: 0 !important; border-image: none !important; background: var(--ic) center / 100% 100% no-repeat !important; image-rendering: pixelated; filter: none; }'
-      + ' #ctl .ctl.tx { height: 2em; box-sizing: border-box; padding: 0 .35em !important; border-image: var(--tx) 4 fill / .5em stretch !important; color: #fbe9c8 !important; filter: none; }'
+      + ' #ctl .ctl.tx, #ctl-more.tx { height: 2em; box-sizing: border-box; padding: 0 .35em !important; border-image: var(--tx) 4 fill / .5em stretch !important; color: #fbe9c8 !important; filter: none; }'
       + ' #ctl .ctl.ic:active, #ctl .ctl.tx:active { transform: translateY(.125em); }'
       + ' #hud .chip, #hud .brand, #hud #clock, #hud #live { white-space: nowrap; }'   // a plate never breaks; the bar takes a smaller step instead (fitHud)
-      + ' #hud { padding: .6em .8em; } #hud .chips { gap: .6em; } #hud .chip, #hud .brand, #hud #clock, #hud #live { padding: .3em .45em .15em; border-width: .2em; }';   // the free set: every size in em, so it all follows the font
+      + ' #hud { padding: .6em .8em; } #hud .chips { gap: .6em; } #hud .chip, #hud .brand, #hud #clock, #hud #live { padding: .3em .45em .15em; border-width: .2em; }'   // the free set: every size in em, so it all follows the font
+      // a phone or a narrow window: the counters stay in the bar, the buttons go into a menu under it (fitHud decides)
+      + ' #ctl-more { display: none; pointer-events: auto; } body.narrow #ctl-more { display: inline-flex; } body.narrow #ctl, body.narrow #clock, body.narrow #hud .brand { display: none; }'
+      + ' body.narrow.menu #ctl { display: grid; grid-template-columns: repeat(4, auto); gap: .5em; position: fixed; top: 3.6em; right: .8em; padding: .6em; z-index: 3;'
+      + ' background: #2a1d15f2; border: .2em solid #3b2416; box-shadow: 0 .4em 0 #0006; } body.narrow #ctl .gap { display: none; }'
+      + ' body.lean #c-idle, body.bare #c-work { display: none; }';           // still too narrow: the resting count goes first, then the working one
     document.head.appendChild(st);
     const box = document.createElement('div'); box.id = 'ctl'; box.className = 'chips';
     const btn = (fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip ctl'; b.addEventListener('click', (e) => { e.preventDefault(); fn(); wake(); }); box.appendChild(b); return b; };
     const gap = () => { const s = document.createElement('span'); s.className = 'gap'; box.appendChild(s); };
+    const more = document.createElement('button'); more.type = 'button'; more.id = 'ctl-more'; more.className = 'chip ctl';
+    more.setAttribute('aria-expanded', 'false');
+    more.addEventListener('click', (e) => { e.preventDefault(); const open = document.body.classList.toggle('menu'); more.setAttribute('aria-expanded', String(open)); words(); wake(); });
+    addEventListener('pointerdown', (e) => {                                 // a tap anywhere else closes the menu
+      if (document.body.classList.contains('menu') && !box.contains(e.target) && !more.contains(e.target)) { document.body.classList.remove('menu'); more.setAttribute('aria-expanded', 'false'); words(); }
+    });
     const b = {
       out: btn(() => view.zoomBy(-1)), in: btn(() => view.zoomBy(1)), g1: gap(),
       small: btn(() => view.uiBy(-1)), big: btn(() => view.uiBy(1)), g2: gap(),
@@ -112,6 +124,8 @@
     const tx = (x, on) => { x.className = 'chip ctl tx'; x.style.setProperty('--tx', 'url(' + F[on ? 'UI_B_TEXT_ON' : 'UI_B_TEXT'] + ')'); };
     function words() {
       const H = OfficeView.hud();
+      more.innerHTML = ICON_MENU; more.title = H.menu; more.setAttribute('aria-label', H.menu);
+      if (PIX) { tx(more, document.body.classList.contains('menu')); more.innerHTML = ICON_MENU; }
       if (PIX) {                                                             // the pack's buttons; a switch that is on turns orange
         const ms = window.OfficeMusic ? OfficeMusic.state() : { on: false }, vs = window.OfficeVoices ? OfficeVoices.state() : { on: false };
         ico(b.out, 'UI_B_MINUS'); ico(b.in, 'UI_B_PLUS'); tx(b.small); tx(b.big); tx(b.lang); tx(b.wire, view.wireState()); b.wire.textContent = 'i'; b.wire.title = H.wireTip; tx(b.theme, OfficeView.theme() !== 'cozy'); b.theme.textContent = 'T'; b.theme.title = H.themeTip;
@@ -139,6 +153,7 @@
     }
     addEventListener('keydown', (e) => { if (/^[iIшШtTеЕ]$/.test(e.key) && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName || ''))) setTimeout(() => { stats(); words(); }, 0); });
     $('clock').parentNode.insertBefore(box, $('clock'));
+    $('clock').parentNode.insertBefore(more, $('clock'));
     words();
     OfficeView.onLang(words);
     if (window.OfficeMusic) OfficeMusic.onChange((st) => {                    // a short note at the top: on with its volume, waiting for a key, or off
@@ -156,16 +171,27 @@
     // the top bar on one line in every language: when its plates and buttons do not fit (a long language, a TV browser's
     // bigger step), the bar alone takes the next smaller step of the UI pixel, 8 px at a time so the font stays sharp
     let fitSig = '';
+    // A phone held upright, or a window that cannot hold the buttons even at the smallest step, gets the menu instead;
+    // then the resting and the working counts give way before the font gets small. The waits for you always stay.
     function fitHud() {
       const hud = $('hud');
       if (!hud) return;
-      const sig = innerWidth + '|' + getComputedStyle(document.documentElement).getPropertyValue('--office-ui') + '|' + hud.textContent;
+      const sig = innerWidth + 'x' + innerHeight + '|' + getComputedStyle(document.documentElement).getPropertyValue('--office-ui') + '|' + hud.textContent;
       if (sig === fitSig) return;
       fitSig = sig;
-      hud.style.removeProperty('font-size');
-      const base = parseFloat(getComputedStyle(hud).fontSize) || 16, step = PIX ? 8 : Math.max(1, Math.round(base / 10)), floor = PIX ? 8 : base / 2;
-      const over = () => [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) > hud.clientWidth - parseFloat(getComputedStyle(hud).paddingLeft) * 2 - 4;
-      for (let px = base; over() && px - step >= floor;) { px -= step; hud.style.setProperty('font-size', px + 'px', 'important'); }
+      const upright = innerHeight > innerWidth * 1.1 || innerWidth < 700;
+      const levels = (upright ? [] : [[]]).concat([['narrow'], ['narrow', 'lean'], ['narrow', 'lean', 'bare']]);
+      for (let i = 0; i < levels.length; i++) {
+        ['narrow', 'lean', 'bare'].forEach((c) => document.body.classList.toggle(c, levels[i].indexOf(c) >= 0));
+        hud.style.removeProperty('font-size');
+        const base = parseFloat(getComputedStyle(hud).fontSize) || 16, step = PIX ? 8 : Math.max(1, Math.round(base / 10));
+        const early = levels[i].length && i < levels.length - 1;              // a count goes before the font gets small
+        const floor = PIX ? (early ? base : 8) : early ? base * 0.75 : base / 2;
+        const over = () => [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) > hud.clientWidth - parseFloat(getComputedStyle(hud).paddingLeft) * 2 - 4;
+        for (let px = base; over() && px - step >= floor;) { px -= step; hud.style.setProperty('font-size', px + 'px', 'important'); }
+        if (!over()) break;
+      }
+      if (!document.body.classList.contains('narrow')) document.body.classList.remove('menu');
     }
     window.__fitHud = () => { fitSig = ''; fitHud(); return parseFloat(getComputedStyle($('hud')).fontSize); };   // tests
     OfficeView.onLang(() => setTimeout(fitHud, 0));

@@ -391,7 +391,7 @@
   };
   const HUD = { brand: 'ОФИС', title: 'Офис', work: ['работает', 'работают', 'работают'], wait: ['ждёт тебя', 'ждут тебя', 'ждут тебя'], idle: ['отдыхает', 'отдыхают', 'отдыхают'],
     live: 'в эфире', noLink: 'нет связи с сервисом', silentSvc: 'сервис молчит', connecting: 'подключаюсь', loading: 'загружаю офис…', demo: 'демо',
-    zoomOut: 'отдалить (−, колесо)', zoomIn: 'приблизить (+, колесо)', uiSmaller: 'интерфейс мельче ([)', uiBigger: 'интерфейс крупнее (])',
+    menu: 'меню', zoomOut: 'отдалить (−, колесо)', zoomIn: 'приблизить (+, колесо)', uiSmaller: 'интерфейс мельче ([)', uiBigger: 'интерфейс крупнее (])',
     langBtn: 'RU', langTip: 'язык: русский, следующий {next} (L)', full: 'во весь экран (F)', fullExit: 'выйти из полного экрана (F, Esc)',
     musicOn: 'включить музыку (M)', musicOff: 'выключить музыку (M)', quieter: 'тише', louder: 'громче', music: 'музыка', musicOffWord: 'выкл', tapToPlay: 'нажми любую кнопку', wireTip: 'что ушло с машин (I)', voiceOn: 'включить голоса (V)', voiceOff: 'выключить голоса (V)', voiceQuieter: 'голоса тише (↓, 2)', voiceLouder: 'голоса громче (↑, 8)', voices: 'голоса', noVoice: 'на этом устройстве нет голосов',
     themeTip: 'тема и эпоха (T)', lockTitle: 'ОФИС', lockHint: 'Пароль', lockBtn: 'войти', lockWrong: 'не тот пароль', lockMany: 'много попыток, подожди пару минут', lockNet: 'нет связи с сервисом' };
@@ -439,7 +439,7 @@
         terms: { 'Сервер': 'Server', 'Сервер в DMZ': 'Server in DMZ', 'GPU-станция': 'GPU station', 'Серверная': 'Server room', 'Личное': 'Personal' } },
       hud: { brand: 'OFFICE', title: 'Office', work: ['working', 'working'], wait: ['waits for you', 'wait for you'], idle: ['resting', 'resting'],
         live: 'live', noLink: 'no link to the service', silentSvc: 'the service is silent', connecting: 'connecting', loading: 'loading the office…', demo: 'demo',
-        zoomOut: 'zoom out (−, wheel)', zoomIn: 'zoom in (+, wheel)', uiSmaller: 'smaller UI ([)', uiBigger: 'bigger UI (])',
+        menu: 'menu', zoomOut: 'zoom out (−, wheel)', zoomIn: 'zoom in (+, wheel)', uiSmaller: 'smaller UI ([)', uiBigger: 'bigger UI (])',
         langBtn: 'EN', langTip: 'language: English, next {next} (L)', full: 'full screen (F)', fullExit: 'leave full screen (F, Esc)',
         musicOn: 'play music (M)', musicOff: 'stop music (M)', quieter: 'quieter', louder: 'louder', music: 'music', musicOffWord: 'off', tapToPlay: 'press any key', wireTip: 'what left the machines (I)', voiceOn: 'voices on (V)', voiceOff: 'voices off (V)', voiceQuieter: 'voices quieter (↓, 2)', voiceLouder: 'voices louder (↑, 8)', voices: 'voices', noVoice: 'no voices on this device',
         themeTip: 'theme and era (T)', lockTitle: 'OFFICE', lockHint: 'Password', lockBtn: 'sign in', lockWrong: 'wrong password', lockMany: 'too many tries, wait a couple of minutes', lockNet: 'no link to the service' } },
@@ -477,7 +477,7 @@
         eras: { mainframe: 'Los años 70', cubicles: 'Los años 90', cozy: 'Hoy', neon: 'Mañana' } },
       hud: { brand: 'OFICINA', title: 'Oficina', work: ['trabaja', 'trabajan'], wait: ['te espera', 'te esperan'], idle: ['descansa', 'descansan'],
         live: 'en vivo', noLink: 'sin conexión con el servicio', silentSvc: 'el servicio no responde', connecting: 'conectando', loading: 'cargando la oficina…', demo: 'demo',
-        zoomOut: 'alejar (−, rueda)', zoomIn: 'acercar (+, rueda)', uiSmaller: 'interfaz más pequeña ([)', uiBigger: 'interfaz más grande (])',
+        menu: 'menú', zoomOut: 'alejar (−, rueda)', zoomIn: 'acercar (+, rueda)', uiSmaller: 'interfaz más pequeña ([)', uiBigger: 'interfaz más grande (])',
         langBtn: 'ES', langTip: 'idioma: español, siguiente {next} (L)', full: 'pantalla completa (F)', fullExit: 'salir de pantalla completa (F, Esc)',
         musicOn: 'poner música (M)', musicOff: 'quitar música (M)', quieter: 'más bajo', louder: 'más alto', music: 'música', musicOffWord: 'no', tapToPlay: 'pulsa cualquier tecla',
         wireTip: 'lo que salió de las máquinas (I)', voiceOn: 'activar voces (V)', voiceOff: 'desactivar voces (V)', voiceQuieter: 'voces más bajo (↓, 2)', voiceLouder: 'voces más alto (↑, 8)', voices: 'voces', noVoice: 'no hay voces en este dispositivo',
@@ -514,7 +514,7 @@
         eras: { mainframe: 'Die 1970er', cubicles: 'Die 1990er', cozy: 'Heute', neon: 'Morgen' } },
       hud: { brand: 'BÜRO', title: 'Büro', work: ['arbeitet', 'arbeiten'], wait: ['wartet auf dich', 'warten auf dich'], idle: ['macht Pause', 'machen Pause'],
         live: 'live', noLink: 'keine Verbindung zum Dienst', silentSvc: 'der Dienst schweigt', connecting: 'verbinde', loading: 'lade das Büro…', demo: 'Demo',
-        zoomOut: 'verkleinern (−, Rad)', zoomIn: 'vergrößern (+, Rad)', uiSmaller: 'Oberfläche kleiner ([)', uiBigger: 'Oberfläche größer (])',
+        menu: 'Menü', zoomOut: 'verkleinern (−, Rad)', zoomIn: 'vergrößern (+, Rad)', uiSmaller: 'Oberfläche kleiner ([)', uiBigger: 'Oberfläche größer (])',
         langBtn: 'DE', langTip: 'Sprache: Deutsch, als Nächstes {next} (L)', full: 'Vollbild (F)', fullExit: 'Vollbild verlassen (F, Esc)',
         musicOn: 'Musik an (M)', musicOff: 'Musik aus (M)', quieter: 'leiser', louder: 'lauter', music: 'Musik', musicOffWord: 'aus', tapToPlay: 'eine Taste drücken',
         wireTip: 'was die Rechner verließ (I)', voiceOn: 'Stimmen an (V)', voiceOff: 'Stimmen aus (V)', voiceQuieter: 'Stimmen leiser (↓, 2)', voiceLouder: 'Stimmen lauter (↑, 8)', voices: 'Stimmen', noVoice: 'keine Stimmen auf diesem Gerät',
@@ -551,7 +551,7 @@
         eras: { mainframe: 'Les années 1970', cubicles: 'Les années 1990', cozy: 'Aujourd’hui', neon: 'Demain' } },
       hud: { brand: 'BUREAU', title: 'Bureau', work: ['travaille', 'travaillent'], wait: ['t’attend', 't’attendent'], idle: ['se repose', 'se reposent'],
         live: 'en direct', noLink: 'pas de lien avec le service', silentSvc: 'le service se tait', connecting: 'connexion', loading: 'chargement du bureau…', demo: 'démo',
-        zoomOut: 'dézoomer (−, molette)', zoomIn: 'zoomer (+, molette)', uiSmaller: 'interface plus petite ([)', uiBigger: 'interface plus grande (])',
+        menu: 'menu', zoomOut: 'dézoomer (−, molette)', zoomIn: 'zoomer (+, molette)', uiSmaller: 'interface plus petite ([)', uiBigger: 'interface plus grande (])',
         langBtn: 'FR', langTip: 'langue : français, ensuite {next} (L)', full: 'plein écran (F)', fullExit: 'quitter le plein écran (F, Échap)',
         musicOn: 'mettre la musique (M)', musicOff: 'couper la musique (M)', quieter: 'moins fort', louder: 'plus fort', music: 'musique', musicOffWord: 'non', tapToPlay: 'appuie sur une touche',
         wireTip: 'ce qui a quitté les machines (I)', voiceOn: 'voix activées (V)', voiceOff: 'voix coupées (V)', voiceQuieter: 'voix moins fort (↓, 2)', voiceLouder: 'voix plus fort (↑, 8)', voices: 'voix', noVoice: 'aucune voix sur cet appareil',
@@ -588,7 +588,7 @@
         eras: { mainframe: 'Anos 1970', cubicles: 'Anos 1990', cozy: 'Hoje', neon: 'Amanhã' } },
       hud: { brand: 'ESCRITÓRIO', title: 'Escritório', work: ['trabalha', 'trabalham'], wait: ['espera você', 'esperam você'], idle: ['descansa', 'descansam'],
         live: 'ao vivo', noLink: 'sem conexão com o serviço', silentSvc: 'o serviço está mudo', connecting: 'conectando', loading: 'carregando o escritório…', demo: 'demo',
-        zoomOut: 'afastar (−, roda)', zoomIn: 'aproximar (+, roda)', uiSmaller: 'interface menor ([)', uiBigger: 'interface maior (])',
+        menu: 'menu', zoomOut: 'afastar (−, roda)', zoomIn: 'aproximar (+, roda)', uiSmaller: 'interface menor ([)', uiBigger: 'interface maior (])',
         langBtn: 'PT', langTip: 'idioma: português, próximo {next} (L)', full: 'tela cheia (F)', fullExit: 'sair da tela cheia (F, Esc)',
         musicOn: 'tocar música (M)', musicOff: 'parar música (M)', quieter: 'mais baixo', louder: 'mais alto', music: 'música', musicOffWord: 'não', tapToPlay: 'aperte qualquer tecla',
         wireTip: 'o que saiu das máquinas (I)', voiceOn: 'ligar vozes (V)', voiceOff: 'desligar vozes (V)', voiceQuieter: 'vozes mais baixo (↓, 2)', voiceLouder: 'vozes mais alto (↑, 8)', voices: 'vozes', noVoice: 'nenhuma voz neste aparelho',
@@ -624,7 +624,7 @@
         eras: { mainframe: '1970年代', cubicles: '1990年代', cozy: '今天', neon: '明天' } },
       hud: { brand: '办公室', title: '办公室', work: ['在工作'], wait: ['在等你'], idle: ['在休息'],
         live: '直播中', noLink: '无法连接服务', silentSvc: '服务没有响应', connecting: '连接中', loading: '正在加载办公室…', demo: '演示',
-        zoomOut: '缩小（−，滚轮）', zoomIn: '放大（+，滚轮）', uiSmaller: '界面变小（[）', uiBigger: '界面变大（]）',
+        menu: '菜单', zoomOut: '缩小（−，滚轮）', zoomIn: '放大（+，滚轮）', uiSmaller: '界面变小（[）', uiBigger: '界面变大（]）',
         langBtn: 'ZH', langTip: '语言：简体中文，下一个 {next}（L）', full: '全屏（F）', fullExit: '退出全屏（F，Esc）',
         musicOn: '播放音乐（M）', musicOff: '停止音乐（M）', quieter: '小声', louder: '大声', music: '音乐', musicOffWord: '关', tapToPlay: '按任意键',
         wireTip: '离开机器的内容（I）', voiceOn: '打开语音（V）', voiceOff: '关闭语音（V）', voiceQuieter: '语音小声（↓，2）', voiceLouder: '语音大声（↑，8）', voices: '语音', noVoice: '此设备没有语音',
@@ -660,7 +660,7 @@
         eras: { mainframe: '1970年代', cubicles: '1990年代', cozy: '今日', neon: '明日' } },
       hud: { brand: 'オフィス', title: 'オフィス', work: ['作業中'], wait: ['あなたを待っている'], idle: ['休憩中'],
         live: 'ライブ', noLink: 'サービスにつながらない', silentSvc: 'サービスが応答しない', connecting: '接続中', loading: 'オフィスを読み込み中…', demo: 'デモ',
-        zoomOut: '縮小（−、ホイール）', zoomIn: '拡大（+、ホイール）', uiSmaller: 'UIを小さく（[）', uiBigger: 'UIを大きく（]）',
+        menu: 'メニュー', zoomOut: '縮小（−、ホイール）', zoomIn: '拡大（+、ホイール）', uiSmaller: 'UIを小さく（[）', uiBigger: 'UIを大きく（]）',
         langBtn: 'JA', langTip: '言語：日本語、次は {next}（L）', full: '全画面（F）', fullExit: '全画面を終了（F、Esc）',
         musicOn: '音楽をかける（M）', musicOff: '音楽を止める（M）', quieter: '小さく', louder: '大きく', music: '音楽', musicOffWord: 'オフ', tapToPlay: 'どれかキーを押して',
         wireTip: 'マシンから出たもの（I）', voiceOn: '声をオン（V）', voiceOff: '声をオフ（V）', voiceQuieter: '声を小さく（↓、2）', voiceLouder: '声を大きく（↑、8）', voices: '声', noVoice: 'この端末には声がない',
@@ -2644,8 +2644,9 @@
     })();
     function uiK() { return Math.max(1, (vh < 660 ? 1 : Math.max(2, Math.round(vh / 540))) + uiAdj); }
     function hudH() { return Math.round(uiK() * 30 + vh * 0.012); }                 // the strip of counters at the top
+    function tall() { return vh > vw * 1.1; }                                        // a phone or a tablet held upright
     function dialogHeight() { return 46 * uiK() + 8; }                               // a name line and two lines of text inside the frame
-    function bottomH() { const k = uiK(); return dialogHeight() + 16 * Math.max(1, k - 1) + 6 * k; }   // the dialog row, the credit line, margins
+    function bottomH() { const k = uiK(); return dialogHeight() * (tall() ? 2 : 1) + (tall() ? 4 * k : 0) + 16 * Math.max(1, k - 1) + 6 * k; }   // the dialog row, the credit line, margins
 
     function uiOn() { return !!(imgs.UI_PLATE && imgs.UI_FRAME); }
     const CORNER = { UI_FRAME: 7, UI_PLATE: 4, UI_PLATE_2: 4 };              // the corner of each 9-slice piece, in its own pixels
@@ -2794,7 +2795,7 @@
       const f = 8 * k, f1 = 8 * (k + 1), dh = dialogHeight(), m = 6 * k, yb = vh - bottomH() + 2 * k;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       // the journal
-      const feedW = Math.round(Math.min(vw * 0.34, f * 44)), fx0 = vw - m - feedW, fp = padOf('plate', u), fw = feedW - 2 * fp.x;
+      const stack = tall(), feedW = stack ? vw - 2 * m : Math.round(Math.min(vw * 0.34, f * 44)), fx0 = vw - m - feedW, fp = padOf('plate', u), fw = feedW - 2 * fp.x;
       plate(fx0, yb, feedW, dh, u, 'plate', '#1c141ef4', UI.edge);
       text(U.recent, fx0 + fp.x, yb + fp.y + f, f, C.dim);
       const pitch = f + 2 * u, rows = Math.max(1, Math.floor((dh - 2 * fp.y - f) / pitch)), fy = yb + fp.y + f + 2 * u;
@@ -2839,7 +2840,8 @@
       dlg.vis = reduce ? want : dlg.vis + (want - dlg.vis) * Math.min(1, dt * 9);
       if (Math.abs(want - dlg.vis) < 0.02) dlg.vis = want; else spot.typing = true;   // keep the frame rate up while it slides
       if (dlg.vis <= 0) return;
-      const x = m, w = fx0 - 2 * k - x, y = Math.round(yb + (1 - dlg.vis) * (1 - dlg.vis) * (vh - yb)), pad = padOf('frame', u);
+      const yd = stack ? yb + dh + 4 * k : yb;                               // upright: the dialog under the journal
+      const x = m, w = stack ? vw - 2 * m : fx0 - 2 * k - x, y = Math.round(yd + (1 - dlg.vis) * (1 - dlg.vis) * (vh - yd)), pad = padOf('frame', u);
       if (lit) { ctx.fillStyle = 'rgba(30,15,5,.35)'; ctx.fillRect(x + 2 * u, y + 2 * u, w, dh); nine('UI_FRAME', x, y, w, dh, u); }
       else { panel(x, y, w, dh, '#1c141ef4', UI.edge, u * 2, 0.35); trim(x, y, w, dh, u, '#c9a46a'); }
       if (!p) return;
@@ -3175,13 +3177,13 @@
       if (drawLight(L, t, owners) || L.amb[2] < 250) {
         ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(lightCv, 0, 0); ctx.restore();
       }
-      if (camOn()) warmth(L, t, owners);
+      if (A.cozy === 2 && camOn()) warmth(L, t, owners);
       if (TH.emit) TH.emit(t);
       if (k !== 1) {                                                       // shrink the whole-number world onto the screen, smoothly
         ctx = ctx0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
         ctx.drawImage(wcv, 0, 0, wcv.width / k, wcv.height / k); ctx.imageSmoothingEnabled = false;
       }
-      if (camOn()) vignette();
+      if (A.cozy === 2 && camOn()) vignette();
       banner(now);
       drawLabels(t);
       drawDialog(t);
@@ -3207,7 +3209,8 @@
     function zoomScale() {
       const fit = scene.fit || 1;
       if (!zoomN) return fit;
-      const base = Math.max(1, Math.round(fit * dpr * 1.25));
+      const fill = tall() && scene.h ? (vh - hudH() - bottomH()) / scene.h : 0;   // device px per art px that fill the height
+      const base = fill ? Math.max(1, fill) : Math.max(1, Math.round(fit * dpr * 1.25));
       let d = base * Math.pow(1.12, zoomN - 3);
       if (Math.abs(d - Math.round(d)) < d * 0.05) d = Math.round(d);
       return Math.max(fit, d / dpr);
@@ -3249,7 +3252,7 @@
       setZoom(e.deltaY > 0 ? -1 : 1);
       if (zoomN !== before) cam.anchor = { ax: (mx - offX) / scale, ay: (my - offY) / scale, mx, my, until: performance.now() + 45000 };   // then the camera stays there for a while
     }, { passive: false });
-    function camOn() { return A.cozy === 2 && !opts.overview && !(window.OfficeView && window.OfficeView.camera === false); }
+    function camOn() { return (A.cozy === 2 || tall()) && !opts.overview && !(window.OfficeView && window.OfficeView.camera === false); }
     function camTargets() {
       const out = [];
       people.forEach((p) => { if (p.state === 'wait' && p.seat && !p.leaving) out.push({ key: 'w:' + p.id, x: p.x, y: p.y - 30, wait: true }); });
@@ -3366,7 +3369,10 @@
       if (age > life || age < 0) return;
       const a = Math.min(1, age / 250, (life - age) / 400), k = uiK(), f = 8 * (k + (b.quick ? 0 : 1));
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.max(0, a);
-      const lines = [{ s: b.text, f, col: uiOn() ? (TH.ui ? TH.ui.gold : '#5a2e10') : '#fbe9c8' }], box = labelBox(lines, 'frame', k);
+      const col = uiOn() ? (TH.ui ? TH.ui.gold : '#5a2e10') : '#fbe9c8', maxW = vw - 12 * k;
+      let lines = [{ s: b.text, f, col }], box = labelBox(lines, 'frame', k);
+      if (box.w > maxW && f > 8 * k) { lines = [{ s: b.text, f: 8 * k, col }]; box = labelBox(lines, 'frame', k); }   // a phone: one size smaller
+      if (box.w > maxW) { const ff = lines[0].f; setFont(ff); lines = [{ s: fitText(b.text, maxW - (box.w - ctx.measureText(b.text).width), ff), f: ff, col }]; box = labelBox(lines, 'frame', k); }
       drawBox(box, lines, (vw - box.w) / 2, hudH() + 4 * k - (1 - a) * 2 * k, 'frame', k, 'center');
       ctx.restore();
     }

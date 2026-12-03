@@ -10,11 +10,13 @@ Every source below was read again on 2026-12-03. What this repository carries is
 | Character wardrobe layers (128×96 sheets: body, hair, clothes, shoes), coloured and stacked at build time into 16 looks | [pixel-agents-hq/pixel-agents](https://github.com/pixel-agents-hq/pixel-agents), `webview-ui/src/characters/art`, commit 4dd14d6 | MIT, © 2026 Pablo De Lucca ([docs/Pixel-Agents-MIT-LICENSE.txt](docs/Pixel-Agents-MIT-LICENSE.txt)). Its README says the pixel art is based on the work of JIK-A-4 | `web/assets.js` (`cast`) |
 | JIK-A-4, MetroCity Free Top Down Character Pack, the base of those characters | [jik-a-4.itch.io/metrocity-free-topdown-character-pack](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack) | CC0 1.0 (stated on the page); credit not required, given here | credited |
 | Furniture: desk, chairs, monitors, plants, shelves, clock, sofa and others (29 PNGs) | pixel-agents-hq/pixel-agents, `webview-ui/public/assets/furniture`, commit 4dd14d6 (its v1.1.0 replaced a proprietary tileset with these) | MIT, © 2026 Pablo De Lucca | `web/assets.js` (`furniture`) |
+| The two side chairs at the free look's small tables: the Pixel Agents side chair cut to 12×23, and its mirror | pixel-agents-hq/pixel-agents, `WOODEN_CHAIR_SIDE`, commit 4dd14d6 | MIT, © 2026 Pablo De Lucca | `web/assets.js` (`SIDE_CHAIR_A`, `SIDE_CHAIR_B`), cut by `tools/draw_props.py` |
 | Ideas, not code: 16×32 sheets of 8 frames × 3 directions, tile BFS walking, z-sort by the feet line | pixel-agents-hq/pixel-agents | MIT | `web/office.js` |
 | Press Start 2P (CodeMan38), every text on the page; `web/officepixel.ttf` is a modified copy named Office Pixel (the lowercase t redrawn, `tools/build_font.py`), as the licence asks of a modified font | [google/fonts, ofl/pressstart2p](https://github.com/google/fonts/tree/main/ofl/pressstart2p) | SIL Open Font License 1.1 ([docs/Press-Start-2P-OFL.txt](docs/Press-Start-2P-OFL.txt), [docs/OFL-1.1.txt](docs/OFL-1.1.txt)) | `fonts/`, `web/officepixel.ttf`, embedded in `web/assets.js` |
 
 Everything else (the hook, the service, the renderer and every room, prop, light, season, era and holiday it draws in
-code, the page, the tests, the tools) was written for this project and is under the [MIT licence](LICENSE).
+code, the free look's kitchen, meeting-room and lounge props drawn by `tools/draw_props.py`, the page, the tests, the
+tools) was written for this project and is under the [MIT licence](LICENSE).
 
 ## Never in this repository
 
