@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""See for yourself what leaves the machine: run the real hook on hook events shaped like Claude Code's and print the
+datagram each one becomes.
+
+  python3 tools/wire_check.py            # a table: event, bytes in on stdin, bytes out on the wire, the hook's time
+  python3 tools/wire_check.py --show     # and every datagram as it was received
+  python3 tools/wire_check.py --cli gemini   # one CLI only: claude, codex, gemini, qwen, crush, copilot, factory, auggie
+
+Every CLI the hook serves gets its own events, shaped as that CLI documents its hook input (its own event and tool names,
+conversation_id for Auggie), and each datagram is checked for the event, kind and wait it must carry.
+
+Nothing here talks to a service or to anything outside this machine: the hook runs with a throwaway HOME and config
+(made-up host label and secret) that point it at a UDP socket this script opens on 127.0.0.1. The events carry planted
+secrets (a token in a Bash command, a password in a file being written, a prompt, private paths); the script fails if
+any of them, or any word of the tool input, comes back in a datagram.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOOK = os.path.join(HERE, "..", "hook", "live_office_hook.py")
+SECRET = "0123456789abcdef0123456789abcdef"            # made up, for this check only
+FAKE_TOKEN = "gh" + "p_PLANTED" + "0" * 30            # token-shaped and made up here, so no file holds one
+PLANTED = [FAKE_TOKEN, "hunter2-PLANTED-password", "PLANTED prompt about the merger",
+           "/Users/someone/clients/acme-PLANTED", "acme-PLANTED.internal", "PLANTED-file-name.py"]
+
+
+def events():
+    base = {"session_id": "6b1d6c1e-5b39-4d8e-9f0e-PLANTED", "transcript_path": "/Users/someone/.claude/projects/-Users-someone-clients-acme-PLANTED/x.jsonl",
+            "cwd": "/Users/someone/clients/acme-PLANTED"}
+    big = "API_PASSWORD = 'hunter2-PLANTED-password'\n" + "x = 1  # filler line of a file being written\n" * 900
+    return [
+        ("SessionStart", dict(base, hook_event_name="SessionStart", source="startup", model="claude-opus-PLANTED")),
+        ("UserPromptSubmit", dict(base, hook_event_name="UserPromptSubmit", prompt="PLANTED prompt about the merger, see /Users/someone/clients/acme-PLANTED")),
+        ("PreToolUse Bash", dict(base, hook_event_name="PreToolUse", tool_name="Bash",
+                                 tool_input={"command": "curl -H 'Authorization: token " + FAKE_TOKEN + "' https://acme-PLANTED.internal/api",
+                                             "description": "PLANTED-file-name.py"})),
+        ("PreToolUse Write 40 KB", dict(base, hook_event_name="PreToolUse", tool_name="Write",
+                                        tool_input={"file_path": "/Users/someone/clients/acme-PLANTED/PLANTED-file-name.py", "content": big})),
+        ("PostToolUse Write", dict(base, hook_event_name="PostToolUse", tool_name="Write",
+                                   tool_input={"file_path": "/Users/someone/clients/acme-PLANTED/PLANTED-file-name.py", "content": big},
+                                   tool_response={"success": True, "filePath": "/Users/someone/clients/acme-PLANTED/PLANTED-file-name.py"})),
+        ("PreToolUse WebFetch", dict(base, hook_event_name="PreToolUse", tool_name="WebFetch",
+                                     tool_input={"url": "https://acme-PLANTED.internal/wiki", "prompt": "PLANTED prompt about the merger"})),
+        ("Notification permission", dict(base, hook_event_name="Notification", notification_type="permission_prompt",
+                                         message="Claude needs your permission to use Bash on acme-PLANTED.internal")),
+        ("SubagentStart", dict(base, hook_event_name="SubagentStart", agent_type="general-purpose")),
+        ("Stop", dict(base, hook_event_name="Stop", stop_hook_active=False, last_assistant_message="PLANTED prompt about the merger is done")),
+        ("SessionEnd", dict(base, hook_event_name="SessionEnd", reason="exit")),
+    ]
+
+
+def cli_events():
+    """Per CLI: (label, hook input, the ev, kind and wait the datagram must carry). Shapes from each CLI's documentation."""
+    big = "API_PASSWORD = 'hunter2-PLANTED-password'\n" + "x = 1  # filler line of a file being written\n" * 900
+    cwd = "/Users/someone/clients/acme-PLANTED"
+    curl = "curl -H 'Authorization: token " + FAKE_TOKEN + "' https://acme-PLANTED.internal/api"
+    path = cwd + "/PLANTED-file-name.py"
+
+    def b(cli, **kw):
+        d = {"conversation_id": "conv-" + cli + "-PLANTED"} if cli == "auggie" else {"session_id": "sess-" + cli + "-PLANTED"}
+        d.update({"transcript_path": "/Users/someone/." + cli + "/acme-PLANTED.jsonl", "cwd": cwd})
+        if cli == "auggie":
+            d["workspace_roots"] = [cwd]
+        if cli == "crush":
+            d["event"] = kw.get("hook_event_name")
+        d.update(kw)
+        return d
+    out = {"codex": [
+        ("PreToolUse Bash", b("codex", hook_event_name="PreToolUse", tool_name="Bash", tool_input={"command": curl}), ("PreToolUse", "run", None)),
+        ("PreToolUse apply_patch", b("codex", hook_event_name="PreToolUse", tool_name="apply_patch", tool_input={"input": big}), ("PreToolUse", "edit", None)),
+        ("PermissionRequest", b("codex", hook_event_name="PermissionRequest", tool_name="Bash", tool_input={"command": curl}), ("Notification", None, "permission")),
+        ("Interrupt", b("codex", hook_event_name="Interrupt"), ("Stop", None, None)),
+    ], "gemini": [
+        ("SessionStart", b("gemini", hook_event_name="SessionStart", source="startup"), ("SessionStart", None, None)),
+        ("BeforeAgent", b("gemini", hook_event_name="BeforeAgent", prompt="PLANTED prompt about the merger"), ("UserPromptSubmit", None, None)),
+        ("BeforeTool run_shell_command", b("gemini", hook_event_name="BeforeTool", tool_name="run_shell_command", tool_input={"command": curl}), ("PreToolUse", "run", None)),
+        ("BeforeTool write_file 40 KB", b("gemini", hook_event_name="BeforeTool", tool_name="write_file", tool_input={"file_path": path, "content": big}), ("PreToolUse", "edit", None)),
+        ("AfterTool replace", b("gemini", hook_event_name="AfterTool", tool_name="replace", tool_input={"file_path": path}, tool_response={"llmContent": big}), ("PostToolUse", "edit", None)),
+        ("BeforeTool web_fetch", b("gemini", hook_event_name="BeforeTool", tool_name="web_fetch", tool_input={"prompt": "PLANTED prompt about the merger https://acme-PLANTED.internal"}), ("PreToolUse", "web", None)),
+        ("BeforeTool invoke_agent", b("gemini", hook_event_name="BeforeTool", tool_name="invoke_agent", tool_input={"prompt": "PLANTED prompt about the merger"}), ("PreToolUse", "agent", None)),
+        ("Notification ToolPermission", b("gemini", hook_event_name="Notification", notification_type="ToolPermission", message="Run on acme-PLANTED.internal?", details={"command": curl}), ("Notification", None, "permission")),
+        ("PreCompress", b("gemini", hook_event_name="PreCompress", trigger="auto"), ("PreCompact", None, None)),
+        ("AfterAgent", b("gemini", hook_event_name="AfterAgent", prompt_response="PLANTED prompt about the merger is done"), ("Stop", None, None)),
+    ], "qwen": [
+        ("PreToolUse run_shell_command", b("qwen", hook_event_name="PreToolUse", permission_mode="default", tool_name="run_shell_command", tool_input={"command": curl}), ("PreToolUse", "run", None)),
+        ("PreToolUse write_file 40 KB", b("qwen", hook_event_name="PreToolUse", tool_name="write_file", tool_input={"file_path": path, "content": big}), ("PreToolUse", "edit", None)),
+        ("PreToolUse ask_user_question", b("qwen", hook_event_name="PreToolUse", tool_name="ask_user_question", tool_input={"question": "PLANTED prompt about the merger"}), ("PreToolUse", "ask", None)),
+        ("Notification permission_prompt", b("qwen", hook_event_name="Notification", notification_type="permission_prompt", message="acme-PLANTED.internal"), ("Notification", None, "permission")),
+        ("Notification idle_prompt", b("qwen", hook_event_name="Notification", notification_type="idle_prompt", message="PLANTED prompt about the merger"), ("Notification", None, "input")),
+        ("SubagentStart", b("qwen", hook_event_name="SubagentStart", agent_type="general-purpose"), ("SubagentStart", None, None)),
+    ], "crush": [
+        ("TurnStart", b("crush", hook_event_name="TurnStart"), ("UserPromptSubmit", None, None)),
+        ("PreToolUse bash", b("crush", hook_event_name="PreToolUse", tool_name="bash", tool_input={"command": curl}, tool_use_id="t1"), ("PreToolUse", "run", None)),
+        ("PreToolUse write 40 KB", b("crush", hook_event_name="PreToolUse", tool_name="write", tool_input={"file_path": path, "content": big}), ("PreToolUse", "edit", None)),
+        ("PreToolUse fetch", b("crush", hook_event_name="PreToolUse", tool_name="fetch", tool_input={"url": "https://acme-PLANTED.internal/wiki"}), ("PreToolUse", "web", None)),
+        ("PermissionRequest", b("crush", hook_event_name="PermissionRequest", tool_name="bash", tool_input={"command": curl}), ("Notification", None, "permission")),
+        ("TurnEnd", b("crush", hook_event_name="TurnEnd", last_assistant_message="PLANTED prompt about the merger is done"), ("Stop", None, None)),
+    ], "copilot": [
+        ("PreToolUse Bash", b("copilot", hook_event_name="PreToolUse", timestamp="2026-12-03T00:00:00Z", tool_name="Bash", tool_input={"command": curl}), ("PreToolUse", "run", None)),
+        ("PostToolUse Edit", b("copilot", hook_event_name="PostToolUse", tool_name="Edit", tool_input={"path": path, "new_str": big}), ("PostToolUse", "edit", None)),
+        ("Notification agent_idle", b("copilot", hook_event_name="Notification", notification_type="agent_idle", message="PLANTED prompt about the merger", title="acme-PLANTED"), ("Notification", None, "input")),
+        ("PermissionRequest", b("copilot", hook_event_name="PermissionRequest", tool_name="Bash", tool_input={"command": curl}), ("Notification", None, "permission")),
+        ("SubagentStop", b("copilot", hook_event_name="SubagentStop", agent_type="explore"), ("SubagentStop", None, None)),
+    ], "factory": [
+        ("PreToolUse Execute", b("factory", hook_event_name="PreToolUse", permission_mode="auto", tool_name="Execute", tool_input={"command": curl}), ("PreToolUse", "run", None)),
+        ("PreToolUse Create 40 KB", b("factory", hook_event_name="PreToolUse", tool_name="Create", tool_input={"file_path": path, "content": big}), ("PreToolUse", "edit", None)),
+        ("PreToolUse FetchUrl", b("factory", hook_event_name="PreToolUse", tool_name="FetchUrl", tool_input={"url": "https://acme-PLANTED.internal/wiki"}), ("PreToolUse", "web", None)),
+        ("Notification permission_prompt", b("factory", hook_event_name="Notification", notification_type="permission_prompt", message="acme-PLANTED.internal"), ("Notification", None, "permission")),
+    ], "auggie": [
+        ("PromptSubmit", b("auggie", hook_event_name="PromptSubmit", hook_type="PromptSubmit", user_prompt="PLANTED prompt about the merger"), ("UserPromptSubmit", None, None)),
+        ("PreToolUse bash", b("auggie", hook_event_name="PreToolUse", tool_name="bash", is_mcp_tool=False, tool_input={"command": curl}), ("PreToolUse", "run", None)),
+        ("PostToolUse str-replace-editor", b("auggie", hook_event_name="PostToolUse", tool_name="str-replace-editor", tool_input={"path": path, "new_str": big},
+                                               tool_output=big, file_changes=[{"path": path}]), ("PostToolUse", "edit", None)),
+        ("PreToolUse web-search", b("auggie", hook_event_name="PreToolUse", tool_name="web-search", tool_input={"query": "PLANTED prompt about the merger"}), ("PreToolUse", "web", None)),
+        ("Notification info", b("auggie", hook_event_name="Notification", notification_type="info", notification_message="PLANTED prompt about the merger"), ("Notification", None, None)),
+        ("Stop", b("auggie", hook_event_name="Stop", agent_stop_cause="end_turn"), ("Stop", None, None)),
+    ]}
+    return out
+
+
+CLAUDE_WANT = [("SessionStart", None, None), ("UserPromptSubmit", None, None), ("PreToolUse", "run", None), ("PreToolUse", "edit", None),
+               ("PostToolUse", "edit", None), ("PreToolUse", "web", None), ("Notification", None, "permission"), ("SubagentStart", None, None),
+               ("Stop", None, None), ("SessionEnd", None, None)]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--show", action="store_true", help="print each datagram as received")
+    ap.add_argument("--runs", type=int, default=7, help="runs per event for the timing (median)")
+    ap.add_argument("--cli", default="all", help="claude, codex, gemini, qwen, crush, copilot, factory, auggie, or all (default)")
+    a = ap.parse_args()
+    sets = [("claude", [(lb, ev, w) for (lb, ev), w in zip(events(), CLAUDE_WANT)])] + list(cli_events().items())
+    if a.cli != "all":
+        sets = [s for s in sets if s[0] == a.cli]
+        if not sets:
+            ap.error("unknown CLI: " + a.cli)
+    tmp = tempfile.mkdtemp(prefix="wire-check-")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.settimeout(2)
+    try:
+        conf = os.path.join(tmp, "hook.conf")
+        with open(conf, "w") as f:
+            f.write("host=laptop\naddr=127.0.0.1\nport=%d\nsecret=%s\n" % (sock.getsockname()[1], SECRET))
+        os.chmod(conf, 0o600)
+        env = {"HOME": tmp, "TMPDIR": tmp, "PATH": os.environ.get("PATH", ""), "LIVE_OFFICE_CONFIG": conf}
+        rows, bad, sizes = [], [], []
+        for cli, evs in sets:
+          for label, ev, want in evs:
+            label = cli + "  " + label
+            stdin = json.dumps(ev).encode()
+            times, got = [], None
+            for i in range(a.runs if cli == "claude" else 1):
+                t = time.perf_counter()
+                subprocess.run([sys.executable, "-I", "-S", HOOK], input=stdin, capture_output=True, cwd=tmp, env=env)
+                times.append((time.perf_counter() - t) * 1000)
+                try:
+                    d = sock.recvfrom(4096)[0]
+                except socket.timeout:
+                    d = None
+                if i == 0:
+                    got = d
+            if got is None:
+                bad.append(label + ": no datagram")
+                continue
+            text = got.decode("ascii", "replace")
+            leaked = [p for p in PLANTED if p in text] + (["PLANTED"] if "PLANTED" in text else []) + [w for w in ("curl", "content", "file_path", "prompt", "command", "url", "message", "cwd", "transcript",
+                                                                      "conversation", "workspace", "tool_name", "question")
+                                                          if w in text.split("\n")[0]]
+            if leaked:
+                bad.append(label + ": " + ", ".join(leaked))
+            d = json.loads(text.split("\n")[0])
+            sess = ev.get("session_id") or ev.get("conversation_id")
+            if (d["ev"], d["kind"], d["wait"]) != want or sorted(d) != sorted(["v", "t", "host", "sid", "proj", "ev", "kind", "wait"]) \
+                    or d["sid"] != hashlib.sha256(sess.encode()).hexdigest()[:16]:
+                bad.append(label + ": carried %s %s %s, wanted %s %s %s" % (d["ev"], d["kind"], d["wait"], *want))
+            sizes.append(len(got))
+            rows.append((label, len(stdin), len(got), statistics.median(times), text))
+        w = max(len(r[0]) for r in rows)
+        print("%-*s  %9s  %9s  %8s" % (w, "event", "stdin B", "wire B", "hook ms"))
+        for label, sin, sout, ms, _ in rows:
+            print("%-*s  %9d  %9d  %8.1f" % (w, label, sin, sout, ms))
+        print("wire bytes: min %d, max %d (payload JSON, a newline, 64 hex of HMAC-SHA256); stdin up to %d bytes"
+              % (min(sizes), max(sizes), max(r[1] for r in rows)))
+        if a.show:
+            for label, _, _, _, text in rows:
+                print("\n# " + label + "\n" + text)
+        if bad:
+            print("FAILED: " + "; ".join(bad), file=sys.stderr)
+            return 1
+        print("%d events from %d CLIs, each the event, kind and wait it should be, eight fields only" % (len(rows), len(sets)))
+        print("nothing planted came back: no command, path, file content, prompt, URL or message on the wire")
+        return 0
+    finally:
+        sock.close()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

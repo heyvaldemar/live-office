@@ -1,0 +1,4 @@
+# Live Office: docker compose up -d   then   docker compose logs init   for the page link.
+# The services are in service/compose.yml (the office, its one-shot init, the optional speech server).
+include:
+  - service/compose.yml

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #2a1d15; color: #fbe9c8; overflow: hidden; font-family: OfficePixel, monospace; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center;
+         padding: 1vh 1.4vw; font-size: 2.5vh; pointer-events: none; z-index: 2; }
+  #hud .chips { display: flex; gap: .9vw; align-items: center; }
+  .chip, .brand, #clock, #live { padding: .45vh .9vw; background: #6b4329; border: .35vh solid #3b2416; box-shadow: inset 0 .3vh 0 #8a5a3a, 0 .4vh 0 #0006; color: #fbe9c8; }
+  .brand { background: #4a6b52; box-shadow: inset 0 .3vh 0 #6a8f73, 0 .4vh 0 #0006; letter-spacing: .1em; }
+  .chip b { color: #fff; font-weight: normal; margin-right: .5vw; }
+  .chip.wait { background: #c0581a; box-shadow: inset 0 .3vh 0 #e8803e, 0 .4vh 0 #0006; }
+  #live { display: inline-flex; gap: .6vw; align-items: center; }
+  #live i { width: 1.3vh; height: 1.3vh; background: #8fe3a8; display: inline-block; }
+  #live.off i { background: #ff6b5f; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 4vh; color: #e8d3b0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="chips"><span class="brand">OFFICE</span><span class="chip" id="c-work"><b>0</b>working</span><span class="chip wait" id="c-wait"><b>0</b>wait for you</span><span class="chip" id="c-idle"><b>0</b>resting</span></div>
+  <div class="chips"><span id="clock"></span><span id="live" class="off"><i></i><span id="live-t">connecting</span></span></div>
+</div>
+<div id="msg">loading the office…</div>
+<script src="assets.js"></script>
+<script src="assets-limezu.js"></script>
+<script src="office.js"></script>
+<script src="music.js"></script>
+<script src="voices.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

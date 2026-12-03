@@ -1,0 +1,38 @@
+{
+  "bind": "0.0.0.0",
+  "udp_port": 9998,
+  "http_port": 8080,
+  "secret": "CHANGE-ME-shared-hmac-secret-at-least-16-chars",
+  "page_auth": "token",
+  "page_token": "CHANGE-ME-token-for-the-tv-page-16+",
+  "names_token": "CHANGE-ME-token-for-the-names-post-16+",
+  "session_ttl_min": 45,
+  "silent_after_min": 180,
+  "poll_seconds": 30,
+  "data_dir": "/data",
+  "servers_title": "Server room",
+  "theme": {"default": "cozy", "every_min": 10},
+  "tts_url": "http://live-office-tts:5002",
+  "tts_cache_mb": 100,
+  "kuma": {
+    "url": "http://uptime-kuma:3001",
+    "api_key": "READ-ONLY-KUMA-API-KEY"
+  },
+  "healthchecks": {
+    "url": "https://healthchecks.io",
+    "api_key": "READ-ONLY-HC-API-KEY"
+  },
+  "servers": [
+    {
+      "id": "s1",
+      "label": "Server",
+      "host": "<hook host label, optional>",
+      "expect_events": false,
+      "kuma_monitor": "<Uptime Kuma monitor name>",
+      "hc_check": "<Healthchecks check name>"
+    }
+  ],
+  "host_secrets": {
+    "<hook host label>": "CHANGE-ME-one-secret-per-host-16+"
+  }
+}

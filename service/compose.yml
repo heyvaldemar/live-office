@@ -1,0 +1,91 @@
+# Live Office, the quick start (compose.yaml in the repository root includes this file):
+#   docker compose up -d   then   docker compose logs init   for the page link.
+#
+# Three containers, one image built here from service/Dockerfile (Python standard library, no pip install):
+#   init             one shot, before the office: writes a config with fresh secrets into the data volume once, prints the link
+#   live-office      the service: UDP in from the hooks, the TV page and its event stream out; on 127.0.0.1 unless OFFICE_BIND
+#   live-office-tts  optional neural voices (--profile voices), on an internal network with no way out; models fetched once
+#            with tts/fetch_models.py into ./tts-models
+#
+# Settings, all optional, in the shell or an .env file next to this one:
+#   OFFICE_BIND=0.0.0.0      to reach it from a TV and other machines on your network (default 127.0.0.1: this one only)
+#   OFFICE_HTTP_PORT=8080    OFFICE_UDP_PORT=9998    OFFICE_PAGE_HOST=localhost (the host name in the printed link)
+#   TTS_MODELS=./tts-models (relative to this folder: ../tts-models is the repository's tts-models/)
+name: live-office
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  init:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: service/Dockerfile
+    image: live-office:local
+    user: "10001"
+    entrypoint: ["python", "-I", "/opt/init/init_config.py"]
+    command: ["--config", "/data/config.json"]
+    environment:
+      - OFFICE_HTTP_PORT=${OFFICE_HTTP_PORT:-8080}
+      - OFFICE_PAGE_HOST=${OFFICE_PAGE_HOST:-localhost}
+    volumes:
+      - ../tools/init_config.py:/opt/init/init_config.py:ro
+      - office-data:/data
+    network_mode: none
+    restart: "no"
+
+  live-office:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: service/Dockerfile
+    image: live-office:local
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: ["python", "/app/server.py", "--config", "/data/config.json"]
+    restart: unless-stopped
+    ports:
+      - "${OFFICE_BIND:-127.0.0.1}:${OFFICE_HTTP_PORT:-8080}:8080/tcp"
+      - "${OFFICE_BIND:-127.0.0.1}:${OFFICE_UDP_PORT:-9998}:9998/udp"
+    volumes:
+      - office-data:/data                   # config.json (mode 600) and the optional names cache
+      - ../web/music:/app/web/music:ro       # your own tracks, if any (web/music/README.md)
+    environment:
+      - TZ=UTC
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    pids_limit: 64
+    networks: [default, speech]
+
+  live-office-tts:
+    <<: *hardening
+    profiles: [voices]
+    build:
+      context: ..
+      dockerfile: tts/Dockerfile
+    image: live-office-tts:local
+    restart: unless-stopped
+    volumes:
+      - ${TTS_MODELS:-../tts-models}:/models:ro
+    networks: [speech]                      # no ports and no way out: only the office reaches it
+    environment:
+      - TZ=UTC
+    tmpfs:
+      # exec: phonemizer copies libespeak-ng.so into a fresh temporary folder and loads it from there (Kokoro, English)
+      - /tmp:exec,nosuid,nodev,mode=0700,uid=10002,size=64m
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 128
+
+networks:
+  speech:
+    internal: true
+
+volumes:
+  office-data:

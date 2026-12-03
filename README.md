@@ -1,0 +1,178 @@
+# Live Office
+
+[![CI](https://github.com/heyvaldemar/live-office/actions/workflows/ci.yml/badge.svg)](https://github.com/heyvaldemar/live-office/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/heyvaldemar/live-office/badge)](https://scorecard.dev/viewer/?uri=github.com/heyvaldemar/live-office)
+
+Your coding agents, on a TV, as people at desks. What leaves the machine to draw them is one signed datagram of eight fields, and not one of those fields comes from a tool's input.
+
+Every AI coding-agent session you run gets a desk in a pixel-art office. Its person walks in when the session starts, sits and types while the agent edits, stands at a terminal while it runs commands, raises a hand under an amber "!" when it waits for your permission or input, goes for coffee when it idles, and leaves when the session ends. A server room shows your servers' status, with optional read-only polling of Uptime Kuma or Healthchecks.
+
+No model calls, no cloud. The service is the Python standard library (asyncio): UDP in, HTTP and Server-Sent Events out. The page is one canvas with no dependencies and no build step.
+
+![A session walks in and starts typing, another raises a hand under an amber "!" and the camera comes to it; then time travel: tomorrow's neon night, the 1970s mainframe hall, the 1990s cubicles](docs/media/hero.gif)
+
+*The demo's made-up team, drawn with the LimeZu art packs. You buy those packs yourself; none of their art is in this repository (see [Art](#art)). This is what ships here, free:*
+
+![The free look that ships in this repository: the same made-up team at noon](docs/screenshots/free-day.png)
+
+## What leaves the machine
+
+A hook event hands the hook everything: the command, the file being written, the prompt, the working folder. Live Office sends none of it. Each event becomes one UDP datagram, signed with HMAC-SHA256:
+
+| Field | What it carries |
+|---|---|
+| `v` | schema version |
+| `t` | time |
+| `host` | a label you choose |
+| `sid` | truncated sha256 of the session id |
+| `proj` | keyed HMAC of the folder, so a folder name cannot be guessed |
+| `ev` | event name |
+| `kind` | coarse kind from the tool's name only: `edit`, `run`, `browser`, `web`, `read`, `agent`, `ask`, `other` |
+| `wait` | `permission`, `input` or `null` |
+
+Never sent: `tool_input`, `tool_response`, commands, paths, file names, URLs, prompts, titles, messages, `transcript_path`, `cwd`, model names. A datagram is 206 to 222 bytes whatever the input, a 41 KB Write included. The format is in [SCHEMA.md](SCHEMA.md).
+
+On the screen, `I` opens the wire panel: the datagrams as they arrive, with their size and delay, and today's counts.
+
+![The wire panel: each datagram's event, size (214 to 217 bytes here) and delay; the fields it carries and the ones it never does](docs/media/wire-panel.gif)
+
+You do not have to believe the list. Run it:
+
+```sh
+python3 tools/wire_check.py --show
+```
+
+![python3 tools/wire_check.py --show: the table of 51 events, every datagram, and the verdict that nothing planted came back](docs/media/wire-check-terminal.gif)
+
+It runs the real hook on 51 events, each shaped the way one of eight CLIs documents its hook input, with secrets planted in them: a token in a Bash command, a password in a file being written, a prompt, private paths. It prints every datagram and fails if anything planted comes back. CI runs it on every change.
+
+The privacy claim is a test, not a paragraph.
+
+## Quick start
+
+```sh
+git clone https://github.com/heyvaldemar/live-office.git
+cd live-office
+docker compose up -d
+docker compose logs init        # prints the one-time page link http://localhost:8080/?t=<token>
+```
+
+I ran these four commands on a clean tree with Docker Desktop on 2026-12-03. The first start writes a config with fresh secrets from the OS random source into the office's data volume, once. Without the token the page answers 401.
+
+After you have opened the link once, `http://localhost:8080/?demo` shows a made-up team on a made-up clock.
+
+The office listens on 127.0.0.1 only. To reach it from a TV on your network, set `OFFICE_BIND=0.0.0.0`; the ports are `OFFICE_HTTP_PORT` and `OFFICE_UDP_PORT`.
+
+On the screen, `F` is fullscreen and `T` cycles themes. `I` opens the wire panel: the last datagrams as they arrived, their size and delay, today's counts.
+
+## Put a hook on a machine
+
+```sh
+docker compose run --rm -T init hook --host laptop | python3 hook/install.py --conf - --cli claude,codex
+```
+
+`hook/install.py` only prepares files, in `./live-office-install`: a copy of the hook, `hook.conf` with mode 600, each CLI's settings with the hook added, and `INSTALL.txt` with the commands that put them in place after you read the diff. It edits nothing in place.
+
+For another machine, add `--addr <the office's LAN IP>` to the `hook` command and set `OFFICE_BIND=0.0.0.0` on the office.
+
+The hook is standard library only. It prints nothing, writes no files, always exits 0 and never waits for the service. An agent never stalls because the office is down.
+
+The same hook serves Claude Code, Codex, Gemini CLI, Qwen Code, Crush, GitHub Copilot CLI, Factory Droid and Auggie. OpenCode, Amp and Cline are out of reach, because they use in-process plugins. Cursor and Kiro are not covered yet.
+
+## Art
+
+Two looks of the same office.
+
+**The free look is built in.** Characters and furniture come from Pixel Agents (MIT, © 2026 Pablo De Lucca, based on JIK-A-4's CC0 MetroCity characters). Everything else is drawn in code: the rooms, the light by the hour, the seasons, the holidays, the eras.
+
+![The same office and the same made-up team at noon: the free look on the left, the LimeZu look on the right](docs/media/free-vs-pack.png)
+
+The LimeZu look, the one in the GIF at the top and most of the gallery, is cut from LimeZu's 16×16 packs, which you buy on [itch.io](https://limezu.itch.io):
+
+| Pack | Full price, read 2026-12-03 |
+|---|---|
+| Modern Office Revamped | $5.00 |
+| Modern Interiors, full version | pay what you want |
+| Modern User Interface | $6.00 |
+| Modern Exteriors (optional) | $5.00 |
+
+The free version of Modern Interiors is non-commercial and not enough. Several packs were on sale the day I read these prices; the itch.io page is the source, not this table. LimeZu's licence allows use in any project, forbids redistribution and requires credit, so with this look the page shows "Art: LimeZu · limezu.itch.io".
+
+```sh
+tools/import_limezu.sh ~/Downloads/limezu
+docker compose up -d --build
+```
+
+The script cuts the packs into `web/assets-limezu.js` on your machine, a git-ignored file, with a local ImageMagick 7 or a small container with no network. It takes about 70 seconds. I checked it against the original office: from the same packs it produces identical images, and only the PNG timestamps differ.
+
+This repository never contains a LimeZu pixel. The pictures drawn with the packs show what you get after the import.
+
+## Themes, seasons, languages
+
+Five themes of one office: today's cozy office, neon night, the 1970s mainframe hall, the 1990s cubicles, and time travel through them with a jump. Pick one with `?theme=neon|mainframe|cubicles|cozy|travel` or cycle with `T`.
+
+![Eight views of the same office: today, the 1970s, the 1990s, neon night, four seasons, Halloween night, German on a 4K TV, and the free look beside the LimeZu one](docs/media/gallery.png)
+
+*Every view but the left half of the last one is drawn with the LimeZu packs; all of them are the demo's made-up team.*
+
+The seasons follow the month. Seven holidays have their own look: Christmas, New Year's Eve fireworks, Valentine's Day, Lunar New Year, Easter on both the Western and the Orthodox date, Programmers' Day, Halloween. All of it is drawn in code. I measured each theme, season and holiday in headless Chrome on a Mac, and none costs more than 0.64 ms a frame at 1080p or 4K.
+
+The screen is in English unless you pick another language with the language button: Russian, Spanish, German, French, Portuguese (Brazil), Chinese (simplified) or Japanese. The browser remembers the choice.
+
+## Music
+
+None is shipped. `web/music/` is yours to fill with mp3 files, which the page plays shuffled; `xmas-*.mp3` plays only from 1 December to 7 January. The original office's Pixabay picks are linked in [THIRD_PARTY.md](THIRD_PARTY.md), not included, because Pixabay's licence forbids redistributing a track on its own.
+
+## Voices
+
+Optional. Each session can say its short phrase in a neural voice of its own:
+
+```sh
+python3 -I tts/fetch_models.py --dest tts-models
+docker compose --profile voices up -d --build
+```
+
+The speech server runs on an internal network with no way out, and the models are pinned by size and sha256. By default it speaks English, with the Kokoro voices (Apache-2.0). Russian voices are a separate, named download, and only two have a licence that allows any use, Piper denis and dmitri (CC0 datasets):
+
+```sh
+python3 -I tts/fetch_models.py --dest tts-models --include ru-denis --include ru-dmitri
+```
+
+The non-commercial ones (Silero, Piper ruslan) and Piper irina, whose licence reads "Unknown", stay off. Without the speech server the page uses the device's own voices.
+
+## Trust
+
+- [SECURITY.md](SECURITY.md) for private reporting. The threat model is [docs/threat-model.md](docs/threat-model.md).
+- CI runs the tests, the wire check and the quick start on a clean runner. CodeQL and OpenSSF Scorecard run beside it.
+- Every release is a `git archive` of its tag with a cosign keyless signature and SLSA provenance, verified in CI the way a stranger would verify it.
+- The containers run read-only, as unprivileged users, with all capabilities dropped, `no-new-privileges`, and memory and process limits.
+
+To check a release yourself, replace `<tag>`:
+
+```sh
+cosign verify-blob live-office-<tag>.tar.gz \
+  --bundle live-office-<tag>.tar.gz.sigstore.json \
+  --certificate-identity https://github.com/heyvaldemar/live-office/.github/workflows/release-assets.yml@refs/tags/<tag> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+slsa-verifier verify-artifact live-office-<tag>.tar.gz \
+  --provenance-path live-office-<tag>.intoto.jsonl \
+  --source-uri github.com/heyvaldemar/live-office --source-tag <tag>
+```
+
+## Layout
+
+```text
+hook/          live_office_hook.py, merge_settings.py, install.py
+service/       server.py, Dockerfile, compose.yml (the quick start), config.example.json
+web/           index.html, office.js (renderer), live.js, assets.js (free art), voices.js, music.js
+tts/           the speech server
+tools/         wire_check.py, init_config.py, import_limezu.sh, fake_events.py, capture.mjs
+tests/
+compose.yaml   SCHEMA.md   THIRD_PARTY.md   docs/threat-model.md
+```
+
+## License
+
+[MIT](LICENSE). Third-party material and its licences are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+**Maintained by [Vladimir Mikhalev](https://github.com/heyvaldemar)** · Docker Captain · CNCF Ambassador · IBM Champion · AWS Community Builder

@@ -1,0 +1,22 @@
+# Never in this repository: what one install has, and what its licence keeps with its owner
+.env
+*.local
+service/config.json
+hook.conf
+live-office-install/
+
+# The LimeZu art you bought, cut by tools/import_limezu.sh: use it, never redistribute it
+web/assets-limezu.js
+web/.assets-limezu.js.partial
+packs/
+
+# Your own music (web/music/README.md) and the voice models (tts/fetch_models.py)
+web/music/*.mp3
+web/music/list.json
+tts-models/
+
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+web/cast.png

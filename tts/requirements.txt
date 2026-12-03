@@ -1,0 +1,12 @@
+# Speech server (tts/server.py). GPL-3.0 parts (piper-tts, phonemizer, espeak-ng inside espeakng-loader) run in this
+# container only, as a separate program the office talks to over HTTP; THIRD_PARTY.md has every licence.
+# PyTorch for Silero (Russian), the CPU-only build from PyTorch's own index: the +cpu local version exists only there,
+# so pip cannot take the CUDA build from PyPI (several GB more); the other pins are unchanged.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+piper-tts==1.8.0
+kokoro-onnx==0.6.1
+onnxruntime==1.32.0
+phonemizer==3.6.0
+espeakng-loader==0.2.4
+numpy==2.5.5

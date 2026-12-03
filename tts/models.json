@@ -1,0 +1,204 @@
+{
+ "about": "Voices of the speech server (tts/server.py) and the model files they need, each pinned by size and sha256 and fetched once with tts/fetch_models.py, never shipped. On by default: the English Kokoro voices (Apache-2.0). Russian voices are fetched only by name with --include, and only Piper denis and dmitri have a licence that allows any use; the others stay off (their notes say why). Checked at the sources on 2026-12-03.",
+ "kokoro": {
+  "model": "kokoro-v1.0.int8.onnx",
+  "voices": "voices-v1.0.bin"
+ },
+ "voices": [
+  {
+   "id": "ru-baya",
+   "lang": "ru",
+   "sex": "f",
+   "engine": "silero",
+   "model": "v5_6_ru.pt",
+   "silero_speaker": "baya",
+   "default": false,
+   "note": "Silero v5_6_ru: CC BY-NC-SA 4.0, non-commercial use only. Off; --include ru-baya for a screen at home."
+  },
+  {
+   "id": "ru-kseniya",
+   "lang": "ru",
+   "sex": "f",
+   "engine": "silero",
+   "model": "v5_6_ru.pt",
+   "silero_speaker": "kseniya",
+   "default": false,
+   "note": "Silero v5_6_ru: CC BY-NC-SA 4.0, non-commercial use only. Off; --include ru-kseniya."
+  },
+  {
+   "id": "ru-xenia",
+   "lang": "ru",
+   "sex": "f",
+   "engine": "silero",
+   "model": "v5_6_ru.pt",
+   "silero_speaker": "xenia",
+   "default": false,
+   "note": "Silero v5_6_ru: CC BY-NC-SA 4.0, non-commercial use only. Off; --include ru-xenia."
+  },
+  {
+   "id": "ru-irina",
+   "lang": "ru",
+   "sex": "f",
+   "engine": "piper",
+   "model": "ru_RU-irina-medium.onnx",
+   "default": false,
+   "note": "Piper, trained on the RHVoice Irina voice; its model card says the licence is Unknown. Off until it is stated; --include ru-irina."
+  },
+  {
+   "id": "ru-denis",
+   "lang": "ru",
+   "sex": "m",
+   "engine": "piper",
+   "model": "ru_RU-denis-medium.onnx",
+   "default": false,
+   "note": "Piper, dataset CC0 (OHF-Voice/voice-datasets), fine-tuned from a CC0 base: any use. Off by default (the screen is English by default): --include ru-denis."
+  },
+  {
+   "id": "ru-dmitri",
+   "lang": "ru",
+   "sex": "m",
+   "engine": "piper",
+   "model": "ru_RU-dmitri-medium.onnx",
+   "default": false,
+   "note": "Piper, dataset CC0, fine-tuned from the hifi_tts_92 base (Hi-Fi TTS, CC BY 4.0): any use, with credit (THIRD_PARTY.md). Off by default: --include ru-dmitri."
+  },
+  {
+   "id": "ru-ruslan",
+   "lang": "ru",
+   "sex": "m",
+   "engine": "piper",
+   "model": "ru_RU-ruslan-medium.onnx",
+   "default": false,
+   "note": "Piper, RUSLAN corpus: CC BY-NC-SA 4.0, non-commercial use only. Off; --include ru-ruslan."
+  },
+  {
+   "id": "en-heart",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "af_heart",
+   "kokoro_lang": "en-us",
+   "default": true
+  },
+  {
+   "id": "en-bella",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "af_bella",
+   "kokoro_lang": "en-us",
+   "default": true
+  },
+  {
+   "id": "en-nicole",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "af_nicole",
+   "kokoro_lang": "en-us",
+   "default": true
+  },
+  {
+   "id": "en-emma",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "bf_emma",
+   "kokoro_lang": "en-gb",
+   "default": true
+  },
+  {
+   "id": "en-aoede",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "af_aoede",
+   "kokoro_lang": "en-us",
+   "default": true
+  },
+  {
+   "id": "en-kore",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "af_kore",
+   "kokoro_lang": "en-us",
+   "default": true
+  },
+  {
+   "id": "en-sarah",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "af_sarah",
+   "kokoro_lang": "en-us",
+   "default": true
+  },
+  {
+   "id": "en-isabella",
+   "lang": "en",
+   "sex": "f",
+   "engine": "kokoro",
+   "kokoro_voice": "bf_isabella",
+   "kokoro_lang": "en-gb",
+   "default": true
+  }
+ ],
+ "files": {
+  "v5_6_ru.pt": {
+   "size": 147664410,
+   "sha256": "04cc9b1d08ce38bcaa9d02c488d80d3e6806d17f7eaa7c95982f36a3cbf50b2e",
+   "url": "https://models.silero.ai/models/tts/ru/v5_6_ru.pt"
+  },
+  "ru_RU-irina-medium.onnx": {
+   "size": 63201294,
+   "sha256": "8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx"
+  },
+  "ru_RU-irina-medium.onnx.json": {
+   "size": 4765,
+   "sha256": "c2ec28bb38e2b59e93b959b3e40348c1afebbd272f30fed5d41205d08e98a9d7",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx.json"
+  },
+  "ru_RU-denis-medium.onnx": {
+   "size": 63221984,
+   "sha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx"
+  },
+  "ru_RU-denis-medium.onnx.json": {
+   "size": 6196,
+   "sha256": "5891b94580ae739a8cdc5d17591db6800333f85164d13599aca893883d99b9eb",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/denis/medium/ru_RU-denis-medium.onnx.json"
+  },
+  "ru_RU-dmitri-medium.onnx": {
+   "size": 63221984,
+   "sha256": "9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx"
+  },
+  "ru_RU-dmitri-medium.onnx.json": {
+   "size": 6197,
+   "sha256": "c3741c9c1558fc38e902fd80d39155c32a7d019d7d17e3a43eac66b7bd3fbe09",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json"
+  },
+  "ru_RU-ruslan-medium.onnx": {
+   "size": 63201294,
+   "sha256": "72a5f88e0b20928064eb45d88e1daa21f8af62d18613580d32cbb4aed48dcf7f",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/ruslan/medium/ru_RU-ruslan-medium.onnx"
+  },
+  "ru_RU-ruslan-medium.onnx.json": {
+   "size": 4882,
+   "sha256": "706a4fb17bc304abd07809b552deae615e64dcbffbfbd09854ba37ca59e88117",
+   "url": "https://huggingface.co/rhasspy/piper-voices/resolve/7d1912925c997866f80a3948d2122926c87a6058/ru/ru_RU/ruslan/medium/ru_RU-ruslan-medium.onnx.json"
+  },
+  "kokoro-v1.0.int8.onnx": {
+   "size": 114119327,
+   "sha256": "ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c",
+   "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.int8.onnx"
+  },
+  "voices-v1.0.bin": {
+   "size": 28214398,
+   "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+   "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin"
+  }
+ }
+}
