@@ -2,6 +2,10 @@
 
 All notable changes to this project are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- The README and the repository's description say AI agents, on a TV or a monitor: agents do more than code.
+
 ## [1.0.0] - 2026-12-03
 
 The first public release.

@@ -1,6 +1,6 @@
 # Threat model
 
-Live Office puts every agent session you run on a TV as a person at a desk. The point of the design is that the
+Live Office puts every agent session you run on a TV or a monitor as a person at a desk. The point of the design is that the
 picture costs nothing in privacy: what an agent reads, writes, runs and is asked never leaves the machine it runs on.
 This page says what is protected, from whom, by what, and what is out of scope. The datagram itself is in
 [SCHEMA.md](../SCHEMA.md).

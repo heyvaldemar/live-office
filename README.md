@@ -3,9 +3,9 @@
 [![CI](https://github.com/heyvaldemar/live-office/actions/workflows/ci.yml/badge.svg)](https://github.com/heyvaldemar/live-office/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/heyvaldemar/live-office/badge)](https://scorecard.dev/viewer/?uri=github.com/heyvaldemar/live-office)
 
-Your coding agents, on a TV, as people at desks. What leaves the machine to draw them is one signed datagram of eight fields, and not one of those fields comes from a tool's input.
+Your AI agents, on a TV or a monitor, as people at desks. What leaves the machine to draw them is one signed datagram of eight fields, and not one of those fields comes from a tool's input.
 
-Every AI coding-agent session you run gets a desk in a pixel-art office. Its person walks in when the session starts, sits and types while the agent edits, stands at a terminal while it runs commands, raises a hand under an amber "!" when it waits for your permission or input, goes for coffee when it idles, and leaves when the session ends. A server room shows your servers' status, with optional read-only polling of Uptime Kuma or Healthchecks.
+Every AI agent session you run gets a desk in a pixel-art office. Its person walks in when the session starts, sits and types while the agent edits, stands at a terminal while it runs commands, raises a hand under an amber "!" when it waits for your permission or input, goes for coffee when it idles, and leaves when the session ends. A server room shows your servers' status, with optional read-only polling of Uptime Kuma or Healthchecks.
 
 No model calls, no cloud. The service is the Python standard library (asyncio): UDP in, HTTP and Server-Sent Events out. The page is one canvas with no dependencies and no build step.
 
