@@ -261,6 +261,17 @@
     SETS[id] = w.out; delete SETS_WIP[id];
     return w.out;
   }
+  function eraYear(id) {                                                     // the year an era stands for; today is the office's own year
+    if (id === 'mainframe') return 1975;
+    if (id === 'cubicles') return 1995;
+    if (id === 'neon') return 2077;
+    const V = window.OfficeView || {}, q = typeof V.date === 'string' ? /^(\d{4})-/.exec(V.date) : /[?&]date=(\d{4})-\d\d-\d\d\b/.exec(location.search || '');
+    return q ? +q[1] : new Date().getFullYear();
+  }
+  function eraNow() {                                                        // what the top bar says of the era on screen: "2077 · Neon"
+    const id = TS.id, name = (HUD.eraTag || {})[id] || id, year = eraYear(id);
+    return { id, year, name, text: year + ' · ' + name };
+  }
   function paintTheme(id) {                                                  // the theme the page shows from the next frame
     if (!THEME_IDS.includes(id)) id = 'cozy';
     const set = themeSet(id);
@@ -391,7 +402,7 @@
   };
   const HUD = { brand: 'ОФИС', title: 'Офис', work: ['работает', 'работают', 'работают'], wait: ['ждёт тебя', 'ждут тебя', 'ждут тебя'], idle: ['отдыхает', 'отдыхают', 'отдыхают'],
     live: 'в эфире', noLink: 'нет связи с сервисом', silentSvc: 'сервис молчит', connecting: 'подключаюсь', loading: 'загружаю офис…', demo: 'демо',
-    menu: 'меню', zoomOut: 'отдалить (−, колесо)', zoomIn: 'приблизить (+, колесо)', uiSmaller: 'интерфейс мельче ([)', uiBigger: 'интерфейс крупнее (])',
+    eraTag: { mainframe: 'ЭВМ', cubicles: 'Кубиклы', cozy: 'Сегодня', neon: 'Неон' }, menu: 'меню', zoomOut: 'отдалить (−, колесо)', zoomIn: 'приблизить (+, колесо)', uiSmaller: 'интерфейс мельче ([)', uiBigger: 'интерфейс крупнее (])',
     langBtn: 'RU', langTip: 'язык: русский, следующий {next} (L)', full: 'во весь экран (F)', fullExit: 'выйти из полного экрана (F, Esc)',
     musicOn: 'включить музыку (M)', musicOff: 'выключить музыку (M)', quieter: 'тише', louder: 'громче', music: 'музыка', musicOffWord: 'выкл', tapToPlay: 'нажми любую кнопку', wireTip: 'что ушло с машин (I)', voiceOn: 'включить голоса (V)', voiceOff: 'выключить голоса (V)', voiceQuieter: 'голоса тише (↓, 2)', voiceLouder: 'голоса громче (↑, 8)', voices: 'голоса', noVoice: 'на этом устройстве нет голосов',
     themeTip: 'тема и эпоха (T)', lockTitle: 'ОФИС', lockHint: 'Пароль', lockBtn: 'войти', lockWrong: 'не тот пароль', lockMany: 'много попыток, подожди пару минут', lockNet: 'нет связи с сервисом' };
@@ -439,7 +450,7 @@
         terms: { 'Сервер': 'Server', 'Сервер в DMZ': 'Server in DMZ', 'GPU-станция': 'GPU station', 'Серверная': 'Server room', 'Личное': 'Personal' } },
       hud: { brand: 'OFFICE', title: 'Office', work: ['working', 'working'], wait: ['waits for you', 'wait for you'], idle: ['resting', 'resting'],
         live: 'live', noLink: 'no link to the service', silentSvc: 'the service is silent', connecting: 'connecting', loading: 'loading the office…', demo: 'demo',
-        menu: 'menu', zoomOut: 'zoom out (−, wheel)', zoomIn: 'zoom in (+, wheel)', uiSmaller: 'smaller UI ([)', uiBigger: 'bigger UI (])',
+        eraTag: { mainframe: 'Mainframe', cubicles: 'Cubicles', cozy: 'Today', neon: 'Neon' }, menu: 'menu', zoomOut: 'zoom out (−, wheel)', zoomIn: 'zoom in (+, wheel)', uiSmaller: 'smaller UI ([)', uiBigger: 'bigger UI (])',
         langBtn: 'EN', langTip: 'language: English, next {next} (L)', full: 'full screen (F)', fullExit: 'leave full screen (F, Esc)',
         musicOn: 'play music (M)', musicOff: 'stop music (M)', quieter: 'quieter', louder: 'louder', music: 'music', musicOffWord: 'off', tapToPlay: 'press any key', wireTip: 'what left the machines (I)', voiceOn: 'voices on (V)', voiceOff: 'voices off (V)', voiceQuieter: 'voices quieter (↓, 2)', voiceLouder: 'voices louder (↑, 8)', voices: 'voices', noVoice: 'no voices on this device',
         themeTip: 'theme and era (T)', lockTitle: 'OFFICE', lockHint: 'Password', lockBtn: 'sign in', lockWrong: 'wrong password', lockMany: 'too many tries, wait a couple of minutes', lockNet: 'no link to the service' } },
@@ -477,7 +488,7 @@
         eras: { mainframe: 'Los años 70', cubicles: 'Los años 90', cozy: 'Hoy', neon: 'Mañana' } },
       hud: { brand: 'OFICINA', title: 'Oficina', work: ['trabaja', 'trabajan'], wait: ['te espera', 'te esperan'], idle: ['descansa', 'descansan'],
         live: 'en vivo', noLink: 'sin conexión con el servicio', silentSvc: 'el servicio no responde', connecting: 'conectando', loading: 'cargando la oficina…', demo: 'demo',
-        menu: 'menú', zoomOut: 'alejar (−, rueda)', zoomIn: 'acercar (+, rueda)', uiSmaller: 'interfaz más pequeña ([)', uiBigger: 'interfaz más grande (])',
+        eraTag: { mainframe: 'Mainframe', cubicles: 'Cubículos', cozy: 'Hoy', neon: 'Neón' }, menu: 'menú', zoomOut: 'alejar (−, rueda)', zoomIn: 'acercar (+, rueda)', uiSmaller: 'interfaz más pequeña ([)', uiBigger: 'interfaz más grande (])',
         langBtn: 'ES', langTip: 'idioma: español, siguiente {next} (L)', full: 'pantalla completa (F)', fullExit: 'salir de pantalla completa (F, Esc)',
         musicOn: 'poner música (M)', musicOff: 'quitar música (M)', quieter: 'más bajo', louder: 'más alto', music: 'música', musicOffWord: 'no', tapToPlay: 'pulsa cualquier tecla',
         wireTip: 'lo que salió de las máquinas (I)', voiceOn: 'activar voces (V)', voiceOff: 'desactivar voces (V)', voiceQuieter: 'voces más bajo (↓, 2)', voiceLouder: 'voces más alto (↑, 8)', voices: 'voces', noVoice: 'no hay voces en este dispositivo',
@@ -514,7 +525,7 @@
         eras: { mainframe: 'Die 1970er', cubicles: 'Die 1990er', cozy: 'Heute', neon: 'Morgen' } },
       hud: { brand: 'BÜRO', title: 'Büro', work: ['arbeitet', 'arbeiten'], wait: ['wartet auf dich', 'warten auf dich'], idle: ['macht Pause', 'machen Pause'],
         live: 'live', noLink: 'keine Verbindung zum Dienst', silentSvc: 'der Dienst schweigt', connecting: 'verbinde', loading: 'lade das Büro…', demo: 'Demo',
-        menu: 'Menü', zoomOut: 'verkleinern (−, Rad)', zoomIn: 'vergrößern (+, Rad)', uiSmaller: 'Oberfläche kleiner ([)', uiBigger: 'Oberfläche größer (])',
+        eraTag: { mainframe: 'Großrechner', cubicles: 'Boxen', cozy: 'Heute', neon: 'Neon' }, menu: 'Menü', zoomOut: 'verkleinern (−, Rad)', zoomIn: 'vergrößern (+, Rad)', uiSmaller: 'Oberfläche kleiner ([)', uiBigger: 'Oberfläche größer (])',
         langBtn: 'DE', langTip: 'Sprache: Deutsch, als Nächstes {next} (L)', full: 'Vollbild (F)', fullExit: 'Vollbild verlassen (F, Esc)',
         musicOn: 'Musik an (M)', musicOff: 'Musik aus (M)', quieter: 'leiser', louder: 'lauter', music: 'Musik', musicOffWord: 'aus', tapToPlay: 'eine Taste drücken',
         wireTip: 'was die Rechner verließ (I)', voiceOn: 'Stimmen an (V)', voiceOff: 'Stimmen aus (V)', voiceQuieter: 'Stimmen leiser (↓, 2)', voiceLouder: 'Stimmen lauter (↑, 8)', voices: 'Stimmen', noVoice: 'keine Stimmen auf diesem Gerät',
@@ -551,7 +562,7 @@
         eras: { mainframe: 'Les années 1970', cubicles: 'Les années 1990', cozy: 'Aujourd’hui', neon: 'Demain' } },
       hud: { brand: 'BUREAU', title: 'Bureau', work: ['travaille', 'travaillent'], wait: ['t’attend', 't’attendent'], idle: ['se repose', 'se reposent'],
         live: 'en direct', noLink: 'pas de lien avec le service', silentSvc: 'le service se tait', connecting: 'connexion', loading: 'chargement du bureau…', demo: 'démo',
-        menu: 'menu', zoomOut: 'dézoomer (−, molette)', zoomIn: 'zoomer (+, molette)', uiSmaller: 'interface plus petite ([)', uiBigger: 'interface plus grande (])',
+        eraTag: { mainframe: 'Mainframe', cubicles: 'Open space', cozy: 'Aujourd’hui', neon: 'Néon' }, menu: 'menu', zoomOut: 'dézoomer (−, molette)', zoomIn: 'zoomer (+, molette)', uiSmaller: 'interface plus petite ([)', uiBigger: 'interface plus grande (])',
         langBtn: 'FR', langTip: 'langue : français, ensuite {next} (L)', full: 'plein écran (F)', fullExit: 'quitter le plein écran (F, Échap)',
         musicOn: 'mettre la musique (M)', musicOff: 'couper la musique (M)', quieter: 'moins fort', louder: 'plus fort', music: 'musique', musicOffWord: 'non', tapToPlay: 'appuie sur une touche',
         wireTip: 'ce qui a quitté les machines (I)', voiceOn: 'voix activées (V)', voiceOff: 'voix coupées (V)', voiceQuieter: 'voix moins fort (↓, 2)', voiceLouder: 'voix plus fort (↑, 8)', voices: 'voix', noVoice: 'aucune voix sur cet appareil',
@@ -588,7 +599,7 @@
         eras: { mainframe: 'Anos 1970', cubicles: 'Anos 1990', cozy: 'Hoje', neon: 'Amanhã' } },
       hud: { brand: 'ESCRITÓRIO', title: 'Escritório', work: ['trabalha', 'trabalham'], wait: ['espera você', 'esperam você'], idle: ['descansa', 'descansam'],
         live: 'ao vivo', noLink: 'sem conexão com o serviço', silentSvc: 'o serviço está mudo', connecting: 'conectando', loading: 'carregando o escritório…', demo: 'demo',
-        menu: 'menu', zoomOut: 'afastar (−, roda)', zoomIn: 'aproximar (+, roda)', uiSmaller: 'interface menor ([)', uiBigger: 'interface maior (])',
+        eraTag: { mainframe: 'Mainframe', cubicles: 'Baias', cozy: 'Hoje', neon: 'Neon' }, menu: 'menu', zoomOut: 'afastar (−, roda)', zoomIn: 'aproximar (+, roda)', uiSmaller: 'interface menor ([)', uiBigger: 'interface maior (])',
         langBtn: 'PT', langTip: 'idioma: português, próximo {next} (L)', full: 'tela cheia (F)', fullExit: 'sair da tela cheia (F, Esc)',
         musicOn: 'tocar música (M)', musicOff: 'parar música (M)', quieter: 'mais baixo', louder: 'mais alto', music: 'música', musicOffWord: 'não', tapToPlay: 'aperte qualquer tecla',
         wireTip: 'o que saiu das máquinas (I)', voiceOn: 'ligar vozes (V)', voiceOff: 'desligar vozes (V)', voiceQuieter: 'vozes mais baixo (↓, 2)', voiceLouder: 'vozes mais alto (↑, 8)', voices: 'vozes', noVoice: 'nenhuma voz neste aparelho',
@@ -624,7 +635,7 @@
         eras: { mainframe: '1970年代', cubicles: '1990年代', cozy: '今天', neon: '明天' } },
       hud: { brand: '办公室', title: '办公室', work: ['在工作'], wait: ['在等你'], idle: ['在休息'],
         live: '直播中', noLink: '无法连接服务', silentSvc: '服务没有响应', connecting: '连接中', loading: '正在加载办公室…', demo: '演示',
-        menu: '菜单', zoomOut: '缩小（−，滚轮）', zoomIn: '放大（+，滚轮）', uiSmaller: '界面变小（[）', uiBigger: '界面变大（]）',
+        eraTag: { mainframe: '大型机', cubicles: '格子间', cozy: '今天', neon: '霓虹' }, menu: '菜单', zoomOut: '缩小（−，滚轮）', zoomIn: '放大（+，滚轮）', uiSmaller: '界面变小（[）', uiBigger: '界面变大（]）',
         langBtn: 'ZH', langTip: '语言：简体中文，下一个 {next}（L）', full: '全屏（F）', fullExit: '退出全屏（F，Esc）',
         musicOn: '播放音乐（M）', musicOff: '停止音乐（M）', quieter: '小声', louder: '大声', music: '音乐', musicOffWord: '关', tapToPlay: '按任意键',
         wireTip: '离开机器的内容（I）', voiceOn: '打开语音（V）', voiceOff: '关闭语音（V）', voiceQuieter: '语音小声（↓，2）', voiceLouder: '语音大声（↑，8）', voices: '语音', noVoice: '此设备没有语音',
@@ -660,7 +671,7 @@
         eras: { mainframe: '1970年代', cubicles: '1990年代', cozy: '今日', neon: '明日' } },
       hud: { brand: 'オフィス', title: 'オフィス', work: ['作業中'], wait: ['あなたを待っている'], idle: ['休憩中'],
         live: 'ライブ', noLink: 'サービスにつながらない', silentSvc: 'サービスが応答しない', connecting: '接続中', loading: 'オフィスを読み込み中…', demo: 'デモ',
-        menu: 'メニュー', zoomOut: '縮小（−、ホイール）', zoomIn: '拡大（+、ホイール）', uiSmaller: 'UIを小さく（[）', uiBigger: 'UIを大きく（]）',
+        eraTag: { mainframe: 'メインフレーム', cubicles: 'パーティション', cozy: '今日', neon: 'ネオン' }, menu: 'メニュー', zoomOut: '縮小（−、ホイール）', zoomIn: '拡大（+、ホイール）', uiSmaller: 'UIを小さく（[）', uiBigger: 'UIを大きく（]）',
         langBtn: 'JA', langTip: '言語：日本語、次は {next}（L）', full: '全画面（F）', fullExit: '全画面を終了（F、Esc）',
         musicOn: '音楽をかける（M）', musicOff: '音楽を止める（M）', quieter: '小さく', louder: '大きく', music: '音楽', musicOffWord: 'オフ', tapToPlay: 'どれかキーを押して',
         wireTip: 'マシンから出たもの（I）', voiceOn: '声をオン（V）', voiceOff: '声をオフ（V）', voiceQuieter: '声を小さく（↓、2）', voiceLouder: '声を大きく（↑、8）', voices: '声', noVoice: 'この端末には声がない',
@@ -1577,7 +1588,7 @@
       // the server room's floor: a grid of cold little lights
       thc.src = src;
       const soft = blurOf(src, 2), wide = blurOf(src, 4), em = cv(scene.w, scene.h), m = em.getContext('2d');
-      m.globalCompositeOperation = 'lighter'; m.drawImage(soft, 0, 0); m.drawImage(wide, 0, 0);
+      m.globalCompositeOperation = 'lighter'; m.drawImage(soft, 0, 0); m.globalAlpha = 0.25; m.drawImage(wide, 0, 0); m.globalAlpha = 1;   // the wide blur was a veil
       thc.emit = em;
     }
     function signOn(s, t) {
@@ -1606,12 +1617,12 @@
     const THEMES = {
       cozy: { id: 'cozy' },
       neon: {
-        id: 'neon', rain: true, grain: false, voidCol: '#07060f', vig: '10,4,26',
+        id: 'neon', rain: true, grain: false, voidCol: '#07060f', vig: '10,4,26', peopleOnTop: true, rim: '#6fe8ff',
         pal: { line: '#06050d', top: '#2a2546', frame: '#2a2644', sill: '#332d52', sillLo: '#1d1932', void: '#07060f', mat: '#1d1932', matHi: '#3c3068',
           glass: 'rgba(120,90,255,.5)', glassHi: 'rgba(210,190,255,.55)', shadow: 'rgba(0,0,12,.4)' },
         rugs: RUGS0.map(neonRamp),
         ui: { name: '#f3eeff', dim: '#b9a9dd', body: '#f3eeff', work: '#7dffb8', wait: '#ffb347', soft: '#8fdcff', home: '#e2c6ff', gold: '#ffd36a', plate: '#1d1632', ink: '#6fe8ff', frame: '#2a2048' },
-        daylight: () => ({ amb: [98, 86, 146], top: '#07051a', bot: '#4a1458', dark: 0.74 }),
+        daylight: () => ({ amb: [226, 218, 252], top: '#07051a', bot: '#4a1458', dark: 0.74 }),   // night, but a room you can read
         floor(g, f) {
           if (f.kind === 'work') tiles(g, f, 16, '#16172d', '#181b33', '#0c0d1c', '#25284c', null);
           else if (f.kind === 'kitchen' || (f.kind === 'lounge' && f.x < scene.w / 2)) checker(g, f.x, f.y, f.w, f.h, '#1c1934', '#231e40');
@@ -1672,11 +1683,11 @@
           lc.fillStyle = 'rgba(200,190,255,.6)'; scene.windows.forEach((w) => lc.fillRect(w.x + 3, 6, 26, 16));
           (thc.signs || []).forEach((s) => { if ((s.live || s.flick) && signOn(s, t)) glow(s.x + s.w / 2, s.y + s.h / 2, s.w * 0.9, s.col, 0.9); });
         },
-        warm: { grade: '150,70,255', a0: 0.1, a1: 0.06, k: 0.8, lamp: (s) => neonOf(hash(s.zone) + s.slot), pend: (l, i) => neonOf(i), floor: (l, i) => neonOf(i + 1) },
+        warm: { grade: '150,70,255', a0: 0.02, a1: 0, k: 0.8, lamp: (s) => neonOf(hash(s.zone) + s.slot), pend: (l, i) => neonOf(i), floor: (l, i) => neonOf(i + 1) },
         emit(t) {                                                              // the glow over everything: signs, strips, the rugs' edges, the floor
           if (!thc.emit) return;
           ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
-          ctx.globalAlpha = 0.42 + (reduce ? 0 : 0.04 * Math.sin(t * 1.3)); ctx.drawImage(thc.emit, 0, 0);
+          ctx.globalAlpha = 0.3 + (reduce ? 0 : 0.03 * Math.sin(t * 1.3)); ctx.drawImage(thc.emit, 0, 0);
           ctx.globalAlpha = 1;
           (thc.signs || []).forEach((s) => {
             const on = signOn(s, t);
@@ -2260,6 +2271,37 @@
     }
 
     function sprite(img, x, y) { if (img) ctx.drawImage(img, Math.round(x), Math.round(y)); }
+    // Neon: the people again over the night's light and the signs' glow, opaque and at their own colours, with a rim of
+    // light one pixel wide around what shows of them. What stands in front of a person (a desk, a chair) still hides them:
+    // the pass draws everything in its order, people over and the rest rubbing out, at the art's own pixels.
+    let topPass = false, plCv = null, plCtx = null, rawCv = null, rawCtx = null, rimCv = null, rimCtx = null, glowCv = null, glowCtx = null;
+    function peopleOnTop(items) {
+      const w = scene.w, h = scene.h;
+      if (!plCv || plCv.width !== w || plCv.height !== h) {
+        plCv = cv(w, h); plCtx = plCv.getContext('2d'); rawCv = cv(w, h); rawCtx = rawCv.getContext('2d');
+        rimCv = cv(w, h); rimCtx = rimCv.getContext('2d'); glowCv = cv(w, h); glowCtx = glowCv.getContext('2d');
+      }
+      const keep = ctx;
+      [plCtx, rawCtx, rimCtx, glowCtx].forEach((c) => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false; c.clearRect(0, 0, w, h); });
+      topPass = true;
+      try {
+        ctx = plCtx;                                                       // what shows of each person
+        items.forEach((it) => { plCtx.globalCompositeOperation = it.person ? 'source-over' : 'destination-out'; it.f(); });
+        plCtx.globalCompositeOperation = 'source-over';
+        ctx = rawCtx;                                                      // and the whole of them, hidden parts too
+        items.forEach((it) => { if (it.person) it.f(); });
+      } finally { ctx = keep; topPass = false; }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rimCtx.drawImage(plCv, dx, dy);
+      rimCtx.globalCompositeOperation = 'source-in'; rimCtx.fillStyle = TH.rim || '#6fe8ff'; rimCtx.fillRect(0, 0, w, h);
+      rimCtx.globalCompositeOperation = 'destination-out'; rimCtx.drawImage(rawCv, 0, 0);   // never over a person, nor along a desk that cuts one
+      rimCtx.globalCompositeOperation = 'source-over';
+      glowCtx.filter = 'blur(1.5px)'; glowCtx.drawImage(rimCv, 0, 0); glowCtx.filter = 'none';
+      glowCtx.globalCompositeOperation = 'destination-out'; glowCtx.drawImage(rawCv, 0, 0); glowCtx.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.7; ctx.drawImage(glowCv, 0, 0);
+      ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(rimCv, 0, 0); ctx.drawImage(plCv, 0, 0);
+      ctx.restore();
+    }
     function shadow(x, y, w) { ctx.fillStyle = PAL.shadow; ctx.fillRect(Math.round(x - w / 2 + 1), Math.round(y - 2), w - 2, 1); ctx.fillRect(Math.round(x - w / 2), Math.round(y - 1), w, 2); ctx.fillRect(Math.round(x - w / 2 + 1), Math.round(y + 1), w - 2, 1); }
 
     // frames: breathing and blinking where the set has them, so nobody stands frozen
@@ -2280,7 +2322,7 @@
       else col = idleCol(p, t);
       const sx = col * FW, sy = p.look * 96 + ROW[row] * FH;
       const x = Math.round(p.x - FW / 2), y = Math.round(p.y - FH + dy);
-      if (!seated) softShadow(p.x, p.y, 14);
+      if (!seated && !topPass) softShadow(p.x, p.y, 14);
       ctx.save();
       if (p.dim) ctx.globalAlpha = 0.55;
       if (flip) { ctx.translate(x + FW, y); ctx.scale(-1, 1); ctx.drawImage(castImg, sx, sy, FW, FH, 0, 0, FW, FH); }
@@ -3166,8 +3208,8 @@
           g.addColorStop(0, 'rgba(255,190,90,' + (a * 2) + ')'); g.addColorStop(1, 'rgba(255,190,90,0)');
           ctx.fillStyle = g; ctx.fillRect(p.x - 36, p.y - 50, 72, 72); } });
       });
-      people.forEach((p) => { if (p.seat || p.leaving) items.push({ y: p.y + 0.5, f: () => drawChar(p, t) }); });
-      bots.forEach((b) => items.push({ y: b.y + 0.4, f: () => drawBot(b, t) }));
+      people.forEach((p) => { if (p.seat || p.leaving) items.push({ y: p.y + 0.5, person: true, f: () => drawChar(p, t) }); });
+      bots.forEach((b) => items.push({ y: b.y + 0.4, person: true, f: () => drawBot(b, t) }));
       if (scene.cat) items.push({ y: scene.cat.y, f: () => drawCat(scene.cat, t) });
       scene.lamps.forEach((l, i) => { if (l.kind === 'floor') items.push({ y: l.foot, f: () => (TH.floorLamp ? TH.floorLamp(l, i) : drawFloorLamp(l)) }); });
       if (TH.items) TH.items(items, t);
@@ -3179,6 +3221,7 @@
       }
       if (A.cozy === 2 && camOn()) warmth(L, t, owners);
       if (TH.emit) TH.emit(t);
+      if (TH.peopleOnTop) peopleOnTop(items);
       if (k !== 1) {                                                       // shrink the whole-number world onto the screen, smoothly
         ctx = ctx0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
         ctx.drawImage(wcv, 0, 0, wcv.width / k, wcv.height / k); ctx.imageSmoothingEnabled = false;
@@ -3381,7 +3424,7 @@
       if (!vig || vig.width !== vw || vig.height !== vh) {
         vig = document.createElement('canvas'); vig.width = vw; vig.height = vh;
         const g = vig.getContext('2d'), gr = g.createRadialGradient(vw / 2, vh * 0.42, Math.min(vw, vh) * 0.38, vw / 2, vh * 0.42, Math.hypot(vw, vh) * 0.62);
-        const vc = TH.vig || '24,12,6'; gr.addColorStop(0, 'rgba(' + vc + ',0)'); gr.addColorStop(1, 'rgba(' + vc + ',.55)'); g.fillStyle = gr; g.fillRect(0, 0, vw, vh);
+        const vc = TH.vig || '24,12,6'; gr.addColorStop(0, 'rgba(' + vc + ',0)'); gr.addColorStop(1, 'rgba(' + vc + ',.12)'); g.fillStyle = gr; g.fillRect(0, 0, vw, vh);
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(vig, 0, 0);
     }
@@ -3477,7 +3520,7 @@
     tourMs: null,            // how long the camera stays at one place (default 20 s)
     LIVE, ZONE_TITLES,
     themes: THEME_KEYS.slice(), eras: ERAS.slice(),
-    theme: () => TS.mode, themeNow: () => TS.id, themeJump: () => (TS.jump ? Object.assign({}, TS.jump) : null),
+    theme: () => TS.mode, themeNow: () => TS.id, era: eraNow, themeJump: () => (TS.jump ? Object.assign({}, TS.jump) : null),
     setTheme: (id, keep) => { if (!themeId(id)) return false; setThemeMode(id, { by: keep ? 'key' : 'url', jump: false }); return true; },
     themeTick, themeClock: null,   // tests: a clock for the time travel and the jump
     create: (canvas, opts) => new Office(canvas, opts),

@@ -4,7 +4,17 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-03
+## [1.2.0] - 2026-12-03
+
+- The theme button names the era on screen, a year and a name, in all eight languages: 1975 · Mainframe,
+  1995 · Cubicles, the office's own year · Today, 2077 · Neon; in time travel it follows the jumps. On a TV whose
+  bar is full, the brand plate and then A− A+ (also on `[` and `]`) give way first, so the bar keeps its font and
+  one line; on a phone held upright the era is the menu's top row.
+- Neon night: the people are drawn over the night's light and the signs' glow, opaque and in their own colours, with a
+  rim of light one pixel wide; what stands in front of them still hides them. The wide blur of the glow, the violet
+  veil and most of the night's darkening are gone, so the room reads; the night stays a neon night.
+- The vignette over the scene is down to a breath at the corners in every theme.
+
 
 - A phone or a tablet held upright gets its own layout: the top bar keeps the count of who waits for you and puts
   the buttons into a menu under ☰, the building fills the height, the camera comes to whoever waits for you (in the

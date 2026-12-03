@@ -73,7 +73,7 @@ Held upright, a phone or a tablet gets its own layout. The top bar keeps the cou
 
 <p align="center"><img src="docs/media/phones.png" width="560" alt="Two phones held upright: the LimeZu look at dusk and the free look at noon, each with the camera on the session that waits for you"></p>
 
-A TV and a monitor keep the layout they had: with the LimeZu packs, 1080p and 4K frames in headless Chrome are the same pixel for pixel as in 1.0.0. I checked the upright layout in headless Chrome with phone viewports of 375×812 and 390×844 and a tablet's 768×1024.
+A TV and a monitor keep the layout they had. I checked the upright layout in headless Chrome with phone viewports of 375×812 and 390×844 and a tablet's 768×1024.
 
 ## Put a hook on a machine
 
@@ -119,7 +119,7 @@ This repository never contains a LimeZu pixel. The pictures drawn with the packs
 
 ## Themes, seasons, languages
 
-Five themes of one office: today's cozy office, neon night, the 1970s mainframe hall, the 1990s cubicles, and time travel through them with a jump. Pick one with `?theme=neon|mainframe|cubicles|cozy|travel` or cycle with `T`.
+Five themes of one office: today's cozy office, neon night, the 1970s mainframe hall, the 1990s cubicles, and time travel through them with a jump. Pick one with `?theme=neon|mainframe|cubicles|cozy|travel` or cycle with `T`. The theme button in the top bar names the era on screen, a year and a name: 1975 · Mainframe, 1995 · Cubicles, the office's own year · Today, 2077 · Neon. In time travel it follows the jumps.
 
 ![Eight views of the same office: today, the 1970s, the 1990s, neon night, four seasons, Halloween night, German on a 4K TV, and the free look beside the LimeZu one](docs/media/gallery.png)
 

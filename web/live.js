@@ -99,11 +99,13 @@
       + ' #ctl-more { display: none; pointer-events: auto; } body.narrow #ctl-more { display: inline-flex; } body.narrow #ctl, body.narrow #clock, body.narrow #hud .brand { display: none; }'
       + ' body.narrow.menu #ctl { display: grid; grid-template-columns: repeat(4, auto); gap: .5em; position: fixed; top: 3.6em; right: .8em; padding: .6em; z-index: 3;'
       + ' background: #2a1d15f2; border: .2em solid #3b2416; box-shadow: 0 .4em 0 #0006; } body.narrow #ctl .gap { display: none; }'
-      + ' body.lean #c-idle, body.bare #c-work { display: none; }';           // still too narrow: the resting count goes first, then the working one
+      + ' body.lean #c-idle, body.bare #c-work { display: none; }'            // still too narrow: the resting count goes first, then the working one
+      + ' body.nobrand #hud .brand { display: none; } body.noui #ctl [data-k=ui] { display: none; }'   // a TV whose bar is full: the brand, then A− A+ (also [ and ])
+      + ' #ctl [data-k=theme] { white-space: nowrap; } body.narrow #ctl [data-k=theme] { grid-column: 1 / -1; order: -1; }';   // the era's button: in the menu, a row of its own on top
     document.head.appendChild(st);
     const box = document.createElement('div'); box.id = 'ctl'; box.className = 'chips';
     const btn = (fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip ctl'; b.addEventListener('click', (e) => { e.preventDefault(); fn(); wake(); }); box.appendChild(b); return b; };
-    const gap = () => { const s = document.createElement('span'); s.className = 'gap'; box.appendChild(s); };
+    const gap = () => { const s = document.createElement('span'); s.className = 'gap'; box.appendChild(s); return s; };
     const more = document.createElement('button'); more.type = 'button'; more.id = 'ctl-more'; more.className = 'chip ctl';
     more.setAttribute('aria-expanded', 'false');
     more.addEventListener('click', (e) => { e.preventDefault(); const open = document.body.classList.toggle('menu'); more.setAttribute('aria-expanded', String(open)); words(); wake(); });
@@ -118,6 +120,9 @@
       vquiet: btn(() => window.OfficeVoices && OfficeVoices.quieter()), vloud: btn(() => window.OfficeVoices && OfficeVoices.louder()), g3: gap(),
       wire: btn(() => { view.wireToggle(); stats(); words(); }), theme: btn(() => { view.themeNext(); words(); }), lang: btn(() => view.langNext()), full: btn(toggleFull),
     };
+    b.theme.dataset.k = 'theme'; b.small.dataset.k = 'ui'; b.big.dataset.k = 'ui'; b.g2.dataset.k = 'ui';
+    const eraText = () => (OfficeView.era ? OfficeView.era().text : 'T');   // the theme button names the era on screen: "2077 · Neon"
+    setInterval(() => { const s = eraText(); if (b.theme.textContent !== s) b.theme.textContent = s; }, 1000);   // time travel moves on by itself
     b.out.textContent = '-'; b.in.textContent = '+'; b.small.textContent = 'A-'; b.big.textContent = 'A+';
     const F = (window.OFFICE_ASSETS && window.OFFICE_ASSETS.furniture) || {}, PIX = !!F.UI_B_PLUS;
     const ico = (x, key) => { x.className = 'chip ctl ic'; x.style.setProperty('--ic', 'url(' + F[key] + ')'); x.textContent = ''; };
@@ -128,7 +133,7 @@
       if (PIX) { tx(more, document.body.classList.contains('menu')); more.innerHTML = ICON_MENU; }
       if (PIX) {                                                             // the pack's buttons; a switch that is on turns orange
         const ms = window.OfficeMusic ? OfficeMusic.state() : { on: false }, vs = window.OfficeVoices ? OfficeVoices.state() : { on: false };
-        ico(b.out, 'UI_B_MINUS'); ico(b.in, 'UI_B_PLUS'); tx(b.small); tx(b.big); tx(b.lang); tx(b.wire, view.wireState()); b.wire.textContent = 'i'; b.wire.title = H.wireTip; tx(b.theme, OfficeView.theme() !== 'cozy'); b.theme.textContent = 'T'; b.theme.title = H.themeTip;
+        ico(b.out, 'UI_B_MINUS'); ico(b.in, 'UI_B_PLUS'); tx(b.small); tx(b.big); tx(b.lang); tx(b.wire, view.wireState()); b.wire.textContent = 'i'; b.wire.title = H.wireTip; tx(b.theme, OfficeView.theme() !== 'cozy'); b.theme.textContent = eraText(); b.theme.title = H.themeTip;
         ico(b.music, ms.on ? 'UI_B_SOUND_ON' : 'UI_B_MUTE'); ico(b.quiet, 'UI_B_DOWN'); ico(b.loud, 'UI_B_UP');
         ico(b.voice, vs.on ? 'UI_B_VOICE_ON' : 'UI_B_VOICE'); ico(b.full, fullEl() ? 'UI_B_FULL_ON' : 'UI_B_FULL');
         ico(b.vquiet, 'UI_B_DOWN'); ico(b.vloud, 'UI_B_UP'); b.vquiet.title = H.voiceQuieter; b.vloud.title = H.voiceLouder;
@@ -139,7 +144,7 @@
         return;
       }
       b.wire.textContent = 'i'; b.wire.title = H.wireTip; b.wire.style.opacity = view.wireState() ? '1' : '.55';
-      b.theme.textContent = 'T'; b.theme.title = H.themeTip; b.theme.style.opacity = OfficeView.theme() !== 'cozy' ? '1' : '.55';
+      b.theme.textContent = eraText(); b.theme.title = H.themeTip; b.theme.style.opacity = OfficeView.theme() !== 'cozy' ? '1' : '.55';
       b.out.title = H.zoomOut; b.in.title = H.zoomIn; b.small.title = H.uiSmaller; b.big.title = H.uiBigger;
       b.lang.textContent = H.langBtn; b.lang.title = H.langTip;
       b.full.innerHTML = fullEl() ? ICON_EXIT : ICON_FULL; b.full.title = fullEl() ? H.fullExit : H.full;
@@ -180,13 +185,14 @@
       if (sig === fitSig) return;
       fitSig = sig;
       const upright = innerHeight > innerWidth * 1.1 || innerWidth < 700;
-      const levels = (upright ? [] : [[]]).concat([['narrow'], ['narrow', 'lean'], ['narrow', 'lean', 'bare']]);
+      // each step: the classes it sets, and whether the font may then go down to its smallest (the pack's font only halves)
+      const levels = (upright ? [] : [{ c: [], small: !PIX }, { c: ['nobrand'], small: !PIX }, { c: ['nobrand', 'noui'], small: true }])
+        .concat([{ c: ['narrow'] }, { c: ['narrow', 'lean'] }, { c: ['narrow', 'lean', 'bare'], small: true }]);
       for (let i = 0; i < levels.length; i++) {
-        ['narrow', 'lean', 'bare'].forEach((c) => document.body.classList.toggle(c, levels[i].indexOf(c) >= 0));
+        ['narrow', 'lean', 'bare', 'nobrand', 'noui'].forEach((c) => document.body.classList.toggle(c, levels[i].c.indexOf(c) >= 0));
         hud.style.removeProperty('font-size');
         const base = parseFloat(getComputedStyle(hud).fontSize) || 16, step = PIX ? 8 : Math.max(1, Math.round(base / 10));
-        const early = levels[i].length && i < levels.length - 1;              // a count goes before the font gets small
-        const floor = PIX ? (early ? base : 8) : early ? base * 0.75 : base / 2;
+        const floor = levels[i].small ? (PIX ? 8 : base / 2) : PIX ? base : base * 0.75;   // a count or the brand goes before the font gets small
         const over = () => [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) > hud.clientWidth - parseFloat(getComputedStyle(hud).paddingLeft) * 2 - 4;
         for (let px = base; over() && px - step >= floor;) { px -= step; hud.style.setProperty('font-size', px + 'px', 'important'); }
         if (!over()) break;

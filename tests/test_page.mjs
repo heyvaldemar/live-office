@@ -567,6 +567,18 @@ try {
   check('phone: the menu opens under it and a tap elsewhere closes it', [phone.open, phone.closed], [[true, 'true', 'menu'], false]);
   check('phone: the building fills the height, the camera on, not a thin strip', phone.fill, true);
   check('phone: on a TV the same page has its buttons in the bar again', phone.tv, [false, true, false]);
+  // the theme button names the era on screen, so a TV shows which one it is: a year and a name, in the screen's language
+  const era = await run(`
+    const f = document.createElement('iframe'); f.style.cssText = 'width:1920px;height:1080px;border:0'; f.src = '/index.html?demo&still&lang=en&date=2026-05-20'; document.body.appendChild(f);
+    await new Promise((res) => { f.onload = res; }); await new Promise((res) => setTimeout(res, 1500));
+    const W = f.contentWindow, D = f.contentDocument, r = [], btn = () => D.querySelector('[data-k=theme]').textContent, wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    for (const id of ['cozy', 'neon', 'mainframe', 'cubicles']) { W.OfficeView.setTheme(id); await wait(1200); r.push(btn()); }
+    W.OfficeView.setLang('ru', false); await wait(300); r.push(btn());
+    W.__fitHud(); const hud = D.getElementById('hud'); r.push([...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) <= hud.clientWidth);
+    W.OfficeView.setLang('en', false); W.OfficeView.setTheme('cozy'); f.remove();
+    return r;`);
+  check('era: the theme button says the year and the era, in the screen\'s language; the bar stays one line', era,
+    ['2026 · Today', '2077 · Neon', '1975 · Mainframe', '1995 · Cubicles', '1995 · Кубиклы', true]);
   // the free set's people are drawn on the canvas: the same person in another look changes the picture at their place
   const drawn = await run(`
     const v = mk(); v.setModel(M([{ id: 'a', state: 'work', action: 'edit' }])); v.advance(3); v.stop();
