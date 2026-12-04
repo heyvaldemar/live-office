@@ -371,13 +371,14 @@ try {
   check('screens: the terminal shows green output on dark', screens.run.includes('6fe39a') && screens.run.includes('1b2030'), true);
   check('screens: editing shows code in colours', screens.edit.filter((c) => ['7fd1ff', 'c3e88d', 'f78c6c', 'ffcb6b', 'c792ea'].includes(c)).length >= 2, true);
   check('screens: a wait shows an amber prompt, an idle desk a dark screen', [screens.wait.includes('ffb347'), screens.off], [true, ['232838']]);
-  // themes: eras of the same office. The people, places and signals stay; T, ?theme=, the config's default and time travel
+  // themes: eras of the same office. The people, places and signals stay; T, ?theme=, the config's default, and time travel,
+  // which is off until someone turns it on (the hourglass, Shift+T, ?travel=, ?theme=travel, the config's "default": "travel")
   const themes = await run(`
     const c = OfficeView, r = {}, v = mk(), flat = (a) => [...new Set(a.flat())].sort();
     const at = (o, on) => [0, 0.4, 0.8, 1.2, 1.6, 2.0].map((t) => v.screenColours(Object.assign({ id: 'scr' }, o), on, t));
-    localStorage.removeItem('office.theme');
+    localStorage.removeItem('office.theme'); localStorage.removeItem('office.travel');
     v.setModel(M([{ id: 'a', state: 'wait', wait: 'permission' }, { id: 'b', state: 'work', action: 'edit' }, { id: 'c', state: 'work', action: 'run', zone: 'hub' }]));
-    r.start = [c.theme(), c.themeNow(), c.themes, c.eras];
+    r.start = [c.theme(), c.themeNow(), c.travel(), c.themes, c.eras];
     r.per = {};
     ['neon', 'mainframe', 'cubicles', 'cozy'].forEach((th, i) => {
       c.setTheme(th);
@@ -386,20 +387,35 @@ try {
         look: v.lookPrint('a'), drawn: v.frameAt(10 + i) && v.frameAt(10.5 + i) };
     });
     r.aliases = [c.setTheme('1970s') && c.themeNow(), c.setTheme('90s') && c.themeNow(), c.setTheme('today') && c.themeNow(), c.setTheme('nope')];
-    // T: one step per press however many offices listen; the choice is kept
+    // T: one step per press however many offices listen, the eras only; the choice is kept; time travel stays off
     c.setTheme('cozy');
-    const key = (k) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k })); return c.theme(); };
+    const key = (k, shiftKey) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey: !!shiftKey })); return c.theme(); };
     r.keys = [key('t'), key('T'), key('е'), key('Е'), key('t')];
-    r.kept = JSON.parse(localStorage.getItem('office.theme')).id;
-    // the config's default: it wins over a choice made under another default, a choice made under it wins over it
+    r.kept = [JSON.parse(localStorage.getItem('office.theme')).id, c.travel()];
+    // the config's default: it wins over a choice made under another default, a choice made under it wins over it; its pace
+    // alone turns nothing on (the quick start writes {"default": "cozy", "every_min": 10})
     c.setTheme('cozy', true);
     const withTheme = (th) => { const m = M([{ id: 'a' }]); m.theme = th; v.setModel(m); return c.theme(); };
-    r.cfg = [withTheme({ default: 'neon' }), (c.setTheme('mainframe', true), withTheme({ default: 'neon' })), withTheme({ default: 'cubicles', every_min: 15 }), v.themeState().every];
+    r.cfg = [withTheme({ default: 'neon' }), (c.setTheme('mainframe', true), withTheme({ default: 'neon' })), withTheme({ default: 'cubicles', every_min: 15 }), v.themeState().every, c.travel()];
+    r.quick = [withTheme({ default: 'cozy', every_min: 10 }), c.travel()];
+    // "default": "travel" turns it on; the hourglass (Shift+T) turns it off, and that choice holds under that config
+    localStorage.removeItem('office.theme'); localStorage.removeItem('office.travel');
+    r.cfgTravel = [withTheme({ default: 'travel', every_min: 10 }), c.travel()];
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'T', shiftKey: true }));
+    r.shiftT = [c.travel(), JSON.parse(localStorage.getItem('office.travel'))];
+    r.again = [(withTheme({ default: 'neon' }), c.travel()), (withTheme({ default: 'travel', every_min: 10 }), c.travel())];
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Е', shiftKey: true }));   // a Russian layout
+    r.shiftRu = c.travel();
+    withTheme({ default: 'cozy', every_min: 10 });
+    localStorage.setItem('office.theme', JSON.stringify({ id: 'travel', over: 'cozy' })); localStorage.removeItem('office.travel');   // what 1.2's T kept
+    withTheme({ default: 'cozy' }); withTheme({ default: 'cozy', every_min: 10 });
+    r.old = [c.theme(), c.travel()];
+    localStorage.removeItem('office.theme'); localStorage.removeItem('office.travel'); withTheme(null);
     // time travel on a clock of its own: the next era at its time, a jump that switches part way through, the whole round
     let now = 1e12; c.themeClock = () => now;
-    c.setTheme('mainframe'); c.setTheme('travel');
+    c.setTheme('mainframe'); c.setTravel(true);
     const every = v.themeState().every;
-    r.travel0 = [c.theme(), c.themeNow()];
+    r.travel0 = [c.theme(), c.themeNow(), c.travel()];
     now += every + 10; c.themeTick();
     const j = c.themeJump(); r.jump = [!!j, j && j.from, j && j.to, c.themeNow()];
     r.jumpDrawn = v.frameAt(20);
@@ -408,11 +424,18 @@ try {
     const seen = [c.themeNow()];
     for (let i = 0; i < 4; i++) { now += every; c.themeTick(); now += 2000; c.themeTick(); seen.push(c.themeNow()); }
     r.round = seen;
-    c.themeClock = null; c.setTheme('cozy'); localStorage.removeItem('office.theme');
-    r.end = [c.theme(), c.themeNow(), flat(at({ state: 'idle' }, false))];
+    // T while it travels: the next era at once, and the travel goes on from there
+    r.tWhile = [key('t'), c.travel()];
+    now += 2000; c.themeTick(); const t1 = c.themeNow();
+    now += every; c.themeTick(); now += 2000; c.themeTick(); r.tWhile.push(t1, c.themeNow());
+    // the hourglass off: the era on screen stays, however long
+    r.off = [c.setTravel(false), c.themeNow()];
+    now += every * 5; c.themeTick(); r.off.push(c.themeNow(), !!c.themeJump());
+    c.themeClock = null; c.setTheme('cozy'); localStorage.removeItem('office.theme'); localStorage.removeItem('office.travel');
+    r.end = [c.theme(), c.themeNow(), c.travel(), flat(at({ state: 'idle' }, false))];
     return r;`);
-  check('themes: cozy by default; four themes and time travel; the eras in their order', themes.start,
-    ['cozy', 'cozy', ['cozy', 'neon', 'mainframe', 'cubicles', 'travel'], ['mainframe', 'cubicles', 'cozy', 'neon']]);
+  check('themes: cozy by default and no time travel; four themes and time travel by name; the eras in their order', themes.start,
+    ['cozy', 'cozy', false, ['cozy', 'neon', 'mainframe', 'cubicles', 'travel'], ['mainframe', 'cubicles', 'cozy', 'neon']]);
   check('themes: a wait is the same amber prompt in every era, and only a wait', ['neon', 'mainframe', 'cubicles', 'cozy'].map((t) => [themes.per[t].wait, themes.per[t].offAmber]),
     [[true, false], [true, false], [true, false], [true, false]]);
   check('themes: code in colours and terminal lines on every era\'s monitor', ['neon', 'mainframe', 'cubicles', 'cozy'].every((t) => themes.per[t].edit >= 3 && themes.per[t].run >= 2), true);
@@ -420,14 +443,23 @@ try {
   check('themes: every theme draws its frames', ['neon', 'mainframe', 'cubicles', 'cozy'].map((t) => [themes.per[t].id, themes.per[t].drawn]),
     [['neon', true], ['mainframe', true], ['cubicles', true], ['cozy', true]]);
   check('themes: names from the URL and their aliases; an unknown one is refused', themes.aliases, ['mainframe', 'cubicles', 'cozy', false]);
-  check('themes: T (Е) goes through the themes, then time travel, then back, one step a press', themes.keys, ['neon', 'mainframe', 'cubicles', 'travel', 'cozy']);
-  check('themes: the browser keeps a choice made by key', themes.kept, 'cozy');
-  check('themes: the config\'s default wins over an older choice, a choice made under it wins until it changes; its pace too', themes.cfg, ['neon', 'mainframe', 'cubicles', 15 * 60000]);
-  check('travel: starts in the era on screen', themes.travel0, ['travel', 'mainframe']);
+  check('themes: T (Е) goes through the four eras and back, one step a press, and never turns time travel on', themes.keys, ['neon', 'mainframe', 'cubicles', 'cozy', 'neon']);
+  check('themes: the browser keeps a choice made by key', themes.kept, ['neon', false]);
+  check('themes: the config\'s default wins over an older choice, a choice made under it wins until it changes; its pace too, and no travel', themes.cfg,
+    ['neon', 'mainframe', 'cubicles', 15 * 60000, false]);
+  check('travel: the quick start\'s config (cozy, 10 minutes) stays in its era', themes.quick, ['cozy', false]);
+  check('travel: the config\'s "default": "travel" turns it on', themes.cfgTravel, ['cozy', true]);
+  check('travel: Shift+T turns it off and the browser keeps that under this config', themes.shiftT, [false, { on: false, over: 'travel' }]);
+  check('travel: another config decides by itself; back to it, the kept choice holds', themes.again, [false, false]);
+  check('travel: Shift+Е on a Russian layout too', themes.shiftRu, true);
+  check('travel: a browser that kept 1.2\'s "travel" from T still travels', themes.old, ['cozy', true]);
+  check('travel: starts in the era on screen', themes.travel0, ['mainframe', 'mainframe', true]);
   check('travel: at its time a jump starts from this era to the next, and draws', [themes.jump, themes.jumpDrawn], [[true, 'mainframe', 'cubicles', 'mainframe'], true]);
   check('travel: the jump switches the era part way through and ends', [themes.mid, themes.after], [['cubicles', true], ['cubicles', false]]);
   check('travel: the whole round, the 1990s, today, tomorrow, the 1970s and on', themes.round, ['cubicles', 'cozy', 'neon', 'mainframe', 'cubicles']);
-  check('themes: back to cozy, the screens as before', themes.end, ['cozy', 'cozy', ['232838']]);
+  check('travel: T while it travels goes to the next era at once, and the travel goes on from there', themes.tWhile, ['cozy', true, 'cozy', 'neon']);
+  check('travel: off, the era on screen stays', themes.off, [false, 'neon', 'neon', false]);
+  check('themes: back to cozy, the screens as before', themes.end, ['cozy', 'cozy', false, ['232838']]);
   const lines = await run(`
     const v = mk(), day = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10), r = {}, t0 = 1e7;
     v.setModel(M([{ id: 'm', name: 'Fleet: triage', state: 'work', action: 'edit', now: 'Sorting new issues', note: 'a review', updated: day(0) },
@@ -579,6 +611,27 @@ try {
     return r;`);
   check('era: the theme button says the year and the era, in the screen\'s language; the bar stays one line', era,
     ['2026 · Today', '2077 · Neon', '1975 · Mainframe', '1995 · Cubicles', '1995 · Кубиклы', true]);
+  // the hourglass beside the era: off by default, a click turns time travel on and the browser keeps it; on a phone, the menu's top row
+  const glass = await run(`
+    const f = document.createElement('iframe'); f.style.cssText = 'width:1920px;height:1080px;border:0'; f.src = '/index.html?demo&still&lang=ru'; document.body.appendChild(f);
+    await new Promise((res) => { f.onload = res; }); await new Promise((res) => setTimeout(res, 1500));
+    const W = f.contentWindow, D = f.contentDocument, r = {}, b = () => D.querySelector('[data-k=travel]'), wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    W.localStorage.removeItem('office.travel');
+    r.start = [!!b(), b().getAttribute('aria-label'), b().getAttribute('aria-pressed'), W.OfficeView.travel()];
+    b().click(); await wait(100);
+    r.on = [W.OfficeView.travel(), b().getAttribute('aria-pressed'), JSON.parse(W.localStorage.getItem('office.travel')).on];
+    b().click(); await wait(100);
+    r.off = [W.OfficeView.travel(), b().getAttribute('aria-pressed')];
+    W.__fitHud(); const hud = D.getElementById('hud'); r.oneLine = [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) <= hud.clientWidth;
+    f.style.width = '390px'; f.style.height = '844px'; await wait(300); W.__fitHud(); D.getElementById('ctl-more').click(); await wait(100);
+    const th = D.querySelector('[data-k=theme]').getBoundingClientRect(), tr = b().getBoundingClientRect();
+    r.phone = [Math.abs(th.top - tr.top) < 2, tr.left > th.left, D.querySelectorAll('#ctl button').length > 8 && [...D.querySelectorAll('#ctl button')].every((x) => x === b() || x.getBoundingClientRect().top >= tr.top - 1)];
+    W.localStorage.removeItem('office.travel'); W.localStorage.removeItem('office.theme'); f.remove();
+    return r;`);
+  check('travel: the hourglass by the era, titled in the screen\'s language, off by default', glass.start, [true, 'эпохи меняются сами (Shift+T)', 'false', false]);
+  check('travel: a click turns it on and the browser keeps it; again, off', [glass.on, glass.off], [[true, 'true', true], [false, 'false']]);
+  check('travel: the top bar stays one line with the hourglass', glass.oneLine, true);
+  check('travel: on a phone the era and its hourglass are the menu\'s top row', glass.phone, [true, true, true]);
   // the free set's people are drawn on the canvas: the same person in another look changes the picture at their place
   const drawn = await run(`
     const v = mk(); v.setModel(M([{ id: 'a', state: 'work', action: 'edit' }])); v.advance(3); v.stop();
@@ -593,15 +646,32 @@ try {
     const r = { per: {} }, v = mk();
     v.setModel(M([{ id: 'a', state: 'wait', wait: 'permission' }, { id: 'b', state: 'work', action: 'edit' }])); v.advance(2);
     const at = (d) => { OfficeView.date = d; const c = v.calendar(); return [c.season, c.hol.join(',')]; };
+    OfficeView.holidays = [];
     r.dates = ['2027-01-20', '2027-04-20', '2027-07-10', '2026-10-10', '2026-10-31', '2026-12-31', '2027-01-07', '2027-01-08', '2027-02-07', '2027-02-14',
       '2027-03-28', '2027-05-02', '2027-09-13', '2028-09-12', '2026-12-03', '2026-04-12', '2026-02-17'].map(at);
+    // the world's newer days, with no region
+    r.world = ['2027-03-08', '2027-03-14', '2027-03-17', '2027-04-01', '2027-04-22', '2026-11-06', '2026-11-08', '2026-11-10', '2026-11-11', '2027-10-29',
+      '2026-12-04', '2026-12-12', '2026-12-13', '2027-12-24', '2028-01-01', '2028-01-02', '2027-02-02', '2027-07-01', '2027-07-04', '2027-11-25'].map(at);
+    // Canada and the United States: each its own days; both, both
+    const reg = (rr, d) => { OfficeView.holidays = rr; return at(d)[1]; };
+    const days = ['2027-02-02', '2027-05-09', '2027-06-20', '2027-07-01', '2027-07-04', '2027-10-09', '2027-10-11', '2027-10-12', '2027-11-11', '2027-11-25', '2027-11-28', '2027-11-29', '2028-05-14', '2028-10-09', '2028-11-23'];
+    r.ca = days.map((d) => reg(['world', 'ca'], d)); r.us = days.map((d) => reg(['us'], d)); r.both = ['2027-11-11', '2027-02-02'].map((d) => reg(['ca', 'us'], d));
+    // the candles: none by day before the first night, one at dusk, one more each night, eight at the end
+    OfficeView.holidays = [];
+    r.candles = [['2026-12-04', 0.1], ['2026-12-04', 0.6], ['2026-12-05', 0.1], ['2026-12-05', 0.6], ['2026-12-11', 0.6], ['2026-12-12', 0.6]].map(([d, k]) => { OfficeView.date = d; return v.calendar().lit(k); });
+    // the region from the config, the address or the browser: tests set it here; the config's, when the page has nothing else
+    OfficeView.holidays = null; const m0 = M([{ id: 'a' }]); m0.holidays = ['ca']; v.setModel(m0); OfficeView.date = '2027-07-01'; r.cfg = [v.calendar().reg, v.calendar().hol.join(',')];
+    const m1 = M([{ id: 'a' }]); m1.holidays = null; v.setModel(m1); r.browser = v.calendar().reg.join(',') === ((/^[a-z]+[-_](ca|us)\\b/i.exec(navigator.language) || [])[1] || '').toLowerCase();
     const sky = (d, h) => { OfficeView.date = d; return v.calendar().sky(h); };
     r.day = [sky('2027-01-20', 17) > 17.4, sky('2027-07-10', 20) < 19.6, Math.abs(sky('2027-04-20', 13) - 13) < 1e-9, sky('2027-01-20', 1) === 0, sky('2027-07-10', 23.5) < 24];
     OfficeView.season = 'summer'; r.forced = [v.calendar().season, v.calendar().fall]; OfficeView.season = null;
     OfficeView.date = '2026-12-10'; OfficeView.xmas = false; r.xoff = v.calendar().hol.includes('xmas'); OfficeView.xmas = null;
     OfficeView.date = '2027-01-20'; r.fallW = v.calendar().fall;
     const dates = { winter: '2027-01-20', spring: '2027-04-20', summer: '2027-07-10', autumn: '2026-10-10', halloween: '2026-10-31', newyear: '2026-12-31',
-      lunar: '2027-02-07', valentine: '2027-02-14', easter: '2027-03-28', progday: '2027-09-13' };
+      lunar: '2027-02-07', valentine: '2027-02-14', easter: '2027-03-28', progday: '2027-09-13', womensday: '2027-03-08', piday: '2027-03-14', stpatrick: '2027-03-17',
+      aprilfools: '2027-04-01', earthday: '2027-04-22', diwali: '2026-11-08', hanukkah: '2026-12-08', groundhog: '2027-02-02', mothersday: '2027-05-09',
+      fathersday: '2027-06-20', canadaday: '2027-07-01', july4: '2027-07-04', thanksgivingCa: '2027-10-11', thanksgivingUs: '2027-11-25', remembrance: '2027-11-11' };
+    OfficeView.holidays = ['ca', 'us'];
     let t = 30;
     for (const th of ['cozy', 'neon', 'mainframe', 'cubicles']) {
       OfficeView.setTheme(th);
@@ -614,12 +684,22 @@ try {
       }
     }
     OfficeView.setTheme('cozy'); localStorage.removeItem('office.theme');
-    OfficeView.date = null; OfficeView.hour = null;
+    OfficeView.date = null; OfficeView.hour = null; OfficeView.holidays = null;
     return r;`);
   check('seasons: by the month, north: winter, spring, summer, autumn; holidays on their days', cal.dates, [
     ['winter', ''], ['spring', ''], ['summer', ''], ['autumn', ''], ['autumn', 'halloween'], ['winter', 'xmas,newyear'], ['winter', 'xmas'], ['winter', ''],
     ['winter', 'lunar'], ['winter', 'valentine'], ['spring', 'easter'], ['spring', 'easter'], ['autumn', 'progday'], ['autumn', 'progday'], ['winter', 'xmas'],
     ['spring', 'easter'], ['winter', 'lunar']]);
+  check('holidays: the world\'s newer days on their dates, with no region', cal.world, [
+    ['spring', 'womensday'], ['spring', 'piday'], ['spring', 'stpatrick'], ['spring', 'aprilfools'], ['spring', 'earthday'], ['autumn', 'diwali'], ['autumn', 'diwali'],
+    ['autumn', 'diwali'], ['autumn', ''], ['autumn', 'halloween,diwali'], ['winter', 'xmas,hanukkah'], ['winter', 'xmas,hanukkah'], ['winter', 'xmas'],
+    ['winter', 'xmas,hanukkah'], ['winter', 'xmas,newyear,hanukkah'], ['winter', 'xmas'], ['winter', ''], ['summer', ''], ['summer', ''], ['autumn', '']]);
+  check('holidays: Canada\'s days', cal.ca, ['groundhog', 'mothersday', 'fathersday', 'canadaday', '', 'thanksgiving', 'thanksgiving', '', 'remembrance', '', '', '', 'mothersday', 'thanksgiving', '']);
+  check('holidays: the United States\' days', cal.us, ['groundhog', 'mothersday', 'fathersday', '', 'july4', '', '', '', 'veterans', 'thanksgiving', 'thanksgiving', '', 'mothersday', '', 'thanksgiving']);
+  check('holidays: both regions, both days', cal.both, ['remembrance,veterans', 'groundhog']);
+  check('holidays: Hanukkah\'s candles, one more each night', cal.candles, [0, 1, 1, 2, 8, 8]);
+  check('holidays: the regions from the config when nothing else names them', cal.cfg, [['ca'], 'canadaday']);
+  check('holidays: without the config, the browser\'s language decides', cal.browser, true);
   check('seasons: dusk comes sooner in winter, later in summer; noon stays; the night stays night', cal.day, [true, true, true, true, true]);
   check('seasons: a season can be forced; Christmas can be turned off; snow falls in Christmas time', [cal.forced, cal.xoff, cal.fallW], [['summer', null], false, 'snow']);
   check('seasons: every theme draws every season and holiday by day and at night, a wait still the one amber prompt',

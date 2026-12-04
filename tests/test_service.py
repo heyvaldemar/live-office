@@ -651,7 +651,7 @@ class WireTests(ServiceCase):
     """The wire panel: the last accepted datagrams as they said themselves, their size and delay; nothing else."""
     extra = {"rooms": {"flagship": {"ru": "Оплата", "en": "Checkout"}, "fleet": {"en": "  Mobile   app  "}, "personal": {"ru": "Свои проекты"},
                        "nowhere": {"en": "Ignored"}, "hub": "not a dict", "content": {"en": "x" * 80}},
-             "theme": {"default": " Neon ", "every_min": 15, "extra": "dropped"}}
+             "theme": {"default": " Neon ", "every_min": 15, "extra": "dropped"}, "holidays": [" US", "ca", "mars", 7, "CA"]}
 
     def test_wire_keeps_the_schema_fields_size_and_delay_only(self):
         sid = hashlib.sha256(b"wire-session").hexdigest()[:16]
@@ -685,6 +685,9 @@ class WireTests(ServiceCase):
     def test_theme_from_the_config_a_known_name_and_its_pace(self):
         self.assertEqual(self.state()["theme"], {"default": "neon", "every_min": 15.0})
 
+    def test_holidays_from_the_config_known_regions_in_order(self):
+        self.assertEqual(self.state()["holidays"], ["ca", "us"])
+
     def test_compaction_tidies_the_desk_and_is_counted(self):
         sid = hashlib.sha256(b"compacting").hexdigest()[:16]
         self.event(sid=sid, ev="PreToolUse", kind="read")
@@ -699,10 +702,13 @@ class WireTests(ServiceCase):
 
 class ThemeUnknownTests(ServiceCase):
     """A theme the page does not know is no default at all; the page keeps its own."""
-    extra = {"theme": {"default": "<script>", "every_min": 0}}
+    extra = {"theme": {"default": "<script>", "every_min": 0}, "holidays": ["<b>", "mars"]}
 
     def test_an_unknown_theme_is_none(self):
         self.assertIsNone(self.state()["theme"])
+
+    def test_unknown_regions_are_none_and_the_browser_decides(self):
+        self.assertIsNone(self.state()["holidays"])
 
 
 class MusicTests(ServiceCase):

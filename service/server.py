@@ -117,6 +117,23 @@ def theme_of(cfg):
     return out
 
 
+REGIONS = ("world", "ca", "us")
+
+
+def holidays_of(cfg):
+    """The regions whose holidays the page shows ("holidays": ["world", "ca", "us"]); the world's own days are always on and
+    without the key the page goes by the browser's language. Known names only, in this order; nothing of it comes from or
+    goes to the hooks."""
+    v = cfg.get("holidays")
+    if isinstance(v, str):
+        v = [v]
+    if not isinstance(v, list):
+        return None
+    got = {x.strip().lower() for x in v if isinstance(x, str)}
+    out = [r for r in REGIONS if r in got]
+    return out or None
+
+
 def sha16(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
@@ -178,6 +195,7 @@ class Office:
         self.tts = Tts(cfg) if cfg.get("tts_url") else None
         self.rooms = rooms_of(cfg)
         self.theme = theme_of(cfg)
+        self.holidays = holidays_of(cfg)
         self.fresh_file = os.path.join(cfg["data_dir"], "names-fresh.json") if cfg.get("data_dir") else None
         if self.fresh_file and os.path.exists(self.fresh_file):
             try:
@@ -458,6 +476,7 @@ class Office:
             servers.append({"id": sv["id"], "label": sv.get("label", "Сервер"), "status": status, "since": since})
         return {"t": t, "version": self.version, "people": people, "servers": servers,
                 "serversTitle": self.cfg.get("servers_title", "Серверная"), "rooms": self.rooms, "theme": self.theme,
+                "holidays": self.holidays,
                 "stats": {"accepted": self.accepted, "drops": dict(self.drops), "sessions": len(self.sessions)},
                 "wire": {"recent": list(self.wire), "accepted": self.accepted, "bytes": self.wire_bytes, "since": self.wire_since,
                          "refused": sum(self.drops.values())}}

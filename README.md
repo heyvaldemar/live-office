@@ -65,7 +65,7 @@ After you have opened the link once, `http://localhost:8080/?demo` shows a made-
 
 The office listens on 127.0.0.1 only. To reach it from a TV on your network, set `OFFICE_BIND=0.0.0.0`; the ports are `OFFICE_HTTP_PORT` and `OFFICE_UDP_PORT`.
 
-On the screen, `F` is fullscreen and `T` cycles themes. `I` opens the wire panel: the last datagrams as they arrived, their size and delay, today's counts.
+On the screen, `F` is fullscreen, `T` cycles the eras and `Shift+T` (the hourglass) turns time travel on or off. `I` opens the wire panel: the last datagrams as they arrived, their size and delay, today's counts.
 
 ## On a phone
 
@@ -119,13 +119,17 @@ This repository never contains a LimeZu pixel. The pictures drawn with the packs
 
 ## Themes, seasons, languages
 
-Five themes of one office: today's cozy office, neon night, the 1970s mainframe hall, the 1990s cubicles, and time travel through them with a jump. Pick one with `?theme=neon|mainframe|cubicles|cozy|travel` or cycle with `T`. The theme button in the top bar names the era on screen, a year and a name: 1975 · Mainframe, 1995 · Cubicles, the office's own year · Today, 2077 · Neon. In time travel it follows the jumps.
+Four eras of one office: today's cozy office, neon night, the 1970s mainframe hall, the 1990s cubicles. Cycle them with `T` or pick one with `?theme=neon|mainframe|cubicles|cozy`, and the office stays in that era. The theme button in the top bar names the era on screen, a year and a name: 1975 · Mainframe, 1995 · Cubicles, the office's own year · Today, 2077 · Neon.
+
+The hourglass beside it (`Shift+T`) turns on time travel: the eras change by themselves every 10 minutes, with a jump between them, and the theme button follows. The browser remembers it, as it remembers the era. `?travel=<minutes>` travels at that pace for one visit, and `"theme": {"default": "travel", "every_min": 15}` in the config makes it the default.
 
 ![Eight views of the same office: today, the 1970s, the 1990s, neon night, four seasons, Halloween night, German on a 4K TV, and the free look beside the LimeZu one](docs/media/gallery.png)
 
 *Every view but the left half of the last one is drawn with the LimeZu packs; all of them are the demo's made-up team.*
 
-The seasons follow the month. Seven holidays have their own look: Christmas, New Year's Eve fireworks, Valentine's Day, Lunar New Year, Easter on both the Western and the Orthodox date, Programmers' Day, Halloween. All of it is drawn in code. I measured each theme, season and holiday in headless Chrome on a Mac, and none costs more than 0.64 ms a frame at 1080p or 4K.
+The seasons follow the month, and 22 holidays have their own look, all drawn in code in every era. Every screen gets the world's: Christmas, New Year's Eve fireworks, Valentine's Day, Lunar New Year, International Women's Day, Pi Day, St Patrick's Day, April Fools' Day, Easter on both the Western and the Orthodox date, Earth Day, Programmers' Day, Diwali, Halloween, and Hanukkah with a menorah on a window sill and a candle for each night. Canada and the United States get their own: Groundhog Day, Mother's Day, Father's Day, Canada Day and the Fourth of July with fireworks in their colours, Thanksgiving on each country's date, and a poppy on the windows for Remembrance Day and Veterans Day. The region comes from the browser's language (en-CA, fr-CA, en-US), or set it in the config with `"holidays": ["world", "ca", "us"]`.
+
+I measured every era with every season and holiday in headless Chrome on a Mac, at 1080p and 4K. The cozy office, the 1970s and the 1990s draw a frame in under 0.64 ms. Neon night draws its people a second time over the light, with a rim of light, and takes up to 0.9 ms.
 
 The screen is in English unless you pick another language with the language button: Russian, Spanish, German, French, Portuguese (Brazil), Chinese (simplified) or Japanese. The browser remembers the choice.
 

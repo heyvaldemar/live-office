@@ -32,7 +32,7 @@
   function apply(snap) {
     if (build !== null && snap.build && snap.build !== build) { location.reload(); return; }
     build = snap.build || build;
-    model = { now: snap.t, people: snap.people, servers: snap.servers, serversTitle: snap.serversTitle, rooms: snap.rooms || {}, wire: snap.wire || null, theme: snap.theme };
+    model = { now: snap.t, people: snap.people, servers: snap.servers, serversTitle: snap.serversTitle, rooms: snap.rooms || {}, wire: snap.wire || null, theme: snap.theme, holidays: snap.holidays };
     counts(model);
     view.setModel(model);
     $('msg').style.display = 'none';
@@ -82,6 +82,7 @@
   const ICON_LOUD = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 3h2l2-2v6L2 5H0zM5 3.5h3v1H5zM6 2.5h1v3H6z"/></svg>';
   const ICON_VOICE = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h6v1h1v4H7v1H4L2 8V6H1V5H0V1h1zM2 2h4v1H2zM2 4h3v1H2z" fill-rule="evenodd"/></svg>';
   const ICON_MENU = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 1h8v1H0zM0 3.5h8v1H0zM0 6h8v1H0z"/></svg>';
+  const ICON_TRAVEL = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h8v1H0zM1 1h1v1H1zM6 1h1v1H6zM2 2h1v1H2zM5 2h1v1H5zM3 3h2v2H3zM2 5h1v1H2zM5 5h1v1H5zM1 6h6v1H1zM0 7h8v1H0z"/></svg>';   // an hourglass: time travel
   const ICON_EXIT = '<svg viewBox="0 0 8 8" width="1em" height="1em" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h1v3H0V2h2zM5 0h1v2h2v1H5zM0 5h3v3H2V6H0zM5 5h3v1H6v2H5z"/></svg>';
   function controls() {
     if ($('ctl') || !$('clock')) return;
@@ -101,7 +102,7 @@
       + ' background: #2a1d15f2; border: .2em solid #3b2416; box-shadow: 0 .4em 0 #0006; } body.narrow #ctl .gap { display: none; }'
       + ' body.lean #c-idle, body.bare #c-work { display: none; }'            // still too narrow: the resting count goes first, then the working one
       + ' body.nobrand #hud .brand { display: none; } body.noui #ctl [data-k=ui] { display: none; }'   // a TV whose bar is full: the brand, then A− A+ (also [ and ])
-      + ' #ctl [data-k=theme] { white-space: nowrap; } body.narrow #ctl [data-k=theme] { grid-column: 1 / -1; order: -1; }';   // the era's button: in the menu, a row of its own on top
+      + ' #ctl [data-k=theme] { white-space: nowrap; } body.narrow #ctl [data-k=theme] { grid-column: 1 / 4; order: -2; } body.narrow #ctl [data-k=travel] { grid-column: 4; order: -1; }';   // the era and its hourglass: in the menu, the top row
     document.head.appendChild(st);
     const box = document.createElement('div'); box.id = 'ctl'; box.className = 'chips';
     const btn = (fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip ctl'; b.addEventListener('click', (e) => { e.preventDefault(); fn(); wake(); }); box.appendChild(b); return b; };
@@ -118,11 +119,16 @@
       music: btn(() => window.OfficeMusic && OfficeMusic.toggle()), quiet: btn(() => window.OfficeMusic && OfficeMusic.quieter()),
       loud: btn(() => window.OfficeMusic && OfficeMusic.louder()), voice: btn(() => window.OfficeVoices && OfficeVoices.toggle()),
       vquiet: btn(() => window.OfficeVoices && OfficeVoices.quieter()), vloud: btn(() => window.OfficeVoices && OfficeVoices.louder()), g3: gap(),
-      wire: btn(() => { view.wireToggle(); stats(); words(); }), theme: btn(() => { view.themeNext(); words(); }), lang: btn(() => view.langNext()), full: btn(toggleFull),
+      wire: btn(() => { view.wireToggle(); stats(); words(); }), theme: btn(() => { view.themeNext(); words(); }), travel: btn(() => { view.travelToggle(); words(); }),
+      lang: btn(() => view.langNext()), full: btn(toggleFull),
     };
-    b.theme.dataset.k = 'theme'; b.small.dataset.k = 'ui'; b.big.dataset.k = 'ui'; b.g2.dataset.k = 'ui';
+    b.theme.dataset.k = 'theme'; b.travel.dataset.k = 'travel'; b.small.dataset.k = 'ui'; b.big.dataset.k = 'ui'; b.g2.dataset.k = 'ui';
     const eraText = () => (OfficeView.era ? OfficeView.era().text : 'T');   // the theme button names the era on screen: "2077 · Neon"
-    setInterval(() => { const s = eraText(); if (b.theme.textContent !== s) b.theme.textContent = s; }, 1000);   // time travel moves on by itself
+    let travelSeen = OfficeView.travel ? OfficeView.travel() : false;
+    setInterval(() => {                                                      // time travel moves on by itself; the config may turn it on or off
+      const s = eraText(); if (b.theme.textContent !== s) b.theme.textContent = s;
+      const on = OfficeView.travel ? OfficeView.travel() : false; if (on !== travelSeen) { travelSeen = on; words(); }
+    }, 1000);
     b.out.textContent = '-'; b.in.textContent = '+'; b.small.textContent = 'A-'; b.big.textContent = 'A+';
     const F = (window.OFFICE_ASSETS && window.OFFICE_ASSETS.furniture) || {}, PIX = !!F.UI_B_PLUS;
     const ico = (x, key) => { x.className = 'chip ctl ic'; x.style.setProperty('--ic', 'url(' + F[key] + ')'); x.textContent = ''; };
@@ -134,17 +140,19 @@
       if (PIX) {                                                             // the pack's buttons; a switch that is on turns orange
         const ms = window.OfficeMusic ? OfficeMusic.state() : { on: false }, vs = window.OfficeVoices ? OfficeVoices.state() : { on: false };
         ico(b.out, 'UI_B_MINUS'); ico(b.in, 'UI_B_PLUS'); tx(b.small); tx(b.big); tx(b.lang); tx(b.wire, view.wireState()); b.wire.textContent = 'i'; b.wire.title = H.wireTip; tx(b.theme, OfficeView.theme() !== 'cozy'); b.theme.textContent = eraText(); b.theme.title = H.themeTip;
+        tx(b.travel, OfficeView.travel()); b.travel.innerHTML = ICON_TRAVEL; b.travel.title = H.travelTip; b.travel.setAttribute('aria-pressed', String(OfficeView.travel()));
         ico(b.music, ms.on ? 'UI_B_SOUND_ON' : 'UI_B_MUTE'); ico(b.quiet, 'UI_B_DOWN'); ico(b.loud, 'UI_B_UP');
         ico(b.voice, vs.on ? 'UI_B_VOICE_ON' : 'UI_B_VOICE'); ico(b.full, fullEl() ? 'UI_B_FULL_ON' : 'UI_B_FULL');
         ico(b.vquiet, 'UI_B_DOWN'); ico(b.vloud, 'UI_B_UP'); b.vquiet.title = H.voiceQuieter; b.vloud.title = H.voiceLouder;
         b.out.title = H.zoomOut; b.in.title = H.zoomIn; b.small.title = H.uiSmaller; b.big.title = H.uiBigger;
         b.lang.textContent = H.langBtn; b.lang.title = H.langTip; b.full.title = fullEl() ? H.fullExit : H.full;
         b.music.title = ms.on ? H.musicOff : H.musicOn; b.quiet.title = H.quieter; b.loud.title = H.louder; b.voice.title = vs.on ? H.voiceOff : H.voiceOn;
-        [b.out, b.in, b.small, b.big, b.music, b.quiet, b.loud, b.voice, b.vquiet, b.vloud, b.wire, b.theme, b.lang, b.full].forEach((x) => x.setAttribute('aria-label', x.title));
+        [b.out, b.in, b.small, b.big, b.music, b.quiet, b.loud, b.voice, b.vquiet, b.vloud, b.wire, b.theme, b.travel, b.lang, b.full].forEach((x) => x.setAttribute('aria-label', x.title));
         return;
       }
       b.wire.textContent = 'i'; b.wire.title = H.wireTip; b.wire.style.opacity = view.wireState() ? '1' : '.55';
       b.theme.textContent = eraText(); b.theme.title = H.themeTip; b.theme.style.opacity = OfficeView.theme() !== 'cozy' ? '1' : '.55';
+      b.travel.innerHTML = ICON_TRAVEL; b.travel.title = H.travelTip; b.travel.style.opacity = OfficeView.travel() ? '1' : '.55'; b.travel.setAttribute('aria-pressed', String(OfficeView.travel()));
       b.out.title = H.zoomOut; b.in.title = H.zoomIn; b.small.title = H.uiSmaller; b.big.title = H.uiBigger;
       b.lang.textContent = H.langBtn; b.lang.title = H.langTip;
       b.full.innerHTML = fullEl() ? ICON_EXIT : ICON_FULL; b.full.title = fullEl() ? H.fullExit : H.full;
@@ -154,7 +162,7 @@
       const vs = window.OfficeVoices ? OfficeVoices.state() : { on: false };
       b.voice.innerHTML = ICON_VOICE; b.voice.title = vs.on ? H.voiceOff : H.voiceOn; b.voice.style.opacity = vs.on ? '1' : '.55';
       b.vquiet.innerHTML = ICON_QUIET; b.vquiet.title = H.voiceQuieter; b.vloud.innerHTML = ICON_LOUD; b.vloud.title = H.voiceLouder;
-      [b.out, b.in, b.small, b.big, b.music, b.quiet, b.loud, b.voice, b.vquiet, b.vloud, b.wire, b.theme, b.lang, b.full].forEach((x) => x.setAttribute('aria-label', x.title));
+      [b.out, b.in, b.small, b.big, b.music, b.quiet, b.loud, b.voice, b.vquiet, b.vloud, b.wire, b.theme, b.travel, b.lang, b.full].forEach((x) => x.setAttribute('aria-label', x.title));
     }
     addEventListener('keydown', (e) => { if (/^[iIшШtTеЕ]$/.test(e.key) && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName || ''))) setTimeout(() => { stats(); words(); }, 0); });
     $('clock').parentNode.insertBefore(box, $('clock'));

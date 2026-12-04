@@ -4,6 +4,26 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
+- The office stays in the era you pick. Time travel through the eras is off by default and has a button of its own,
+  an hourglass beside the era (`Shift+T`), titled in all eight languages; the browser remembers it, as it remembers
+  the era. `T` now goes through the four eras only, and while the office travels it goes to the next era at once and
+  the travel goes on from there. `?travel=<minutes>`, `?theme=travel` and `"theme": {"default": "travel"}` in the
+  config still turn it on; `"every_min"` alone only sets its pace, so the quick start's config stays in one era.
+  A browser that kept time travel from 1.2's `T` keeps travelling.
+- Fifteen more holidays, drawn in code in every era (22 in all). Every screen gets International Women's Day, Pi
+  Day, St Patrick's Day, April Fools' Day, Earth Day, Diwali (five days) and Hanukkah (a menorah on a window sill with
+  a candle for each night). Canada and the United States get their own by region: Groundhog Day, Mother's Day,
+  Father's Day, Canada Day and the Fourth of July (fireworks at night in their colours), Thanksgiving on each
+  country's date, and Remembrance Day and Veterans Day (a poppy on each window, nothing more). The region comes from
+  `"holidays": ["world", "ca", "us"]` in the config, `?holidays=ca,us`, or the browser's language. `?holiday=` takes
+  the new names.
+- Neon night redraws its people over the light only inside the box around them: the same pixels to the last one,
+  about 0.05 ms a frame less. It still takes up to 0.9 ms a frame since 1.2.0's rim of light, while the other eras stay
+  under 0.64 ms with every season and holiday; the README says so now instead of one figure for all.
+- CHANGELOG: the 1.1.0 heading is back.
+
 ## [1.2.0] - 2026-12-03
 
 - The theme button names the era on screen, a year and a name, in all eight languages: 1975 · Mainframe,
@@ -15,6 +35,7 @@ All notable changes to this project are recorded here. Versions follow [Semantic
   veil and most of the night's darkening are gone, so the room reads; the night stays a neon night.
 - The vignette over the scene is down to a breath at the corners in every theme.
 
+## [1.1.0] - 2026-12-03
 
 - A phone or a tablet held upright gets its own layout: the top bar keeps the count of who waits for you and puts
   the buttons into a menu under ☰, the building fills the height, the camera comes to whoever waits for you (in the

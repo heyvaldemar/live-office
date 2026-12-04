@@ -177,13 +177,16 @@
   // pieces take the era's colours (each colour graded once in Oklab when the theme is first shown, nothing per frame), and the
   // theme brings its floors, walls, the view through the windows, the light, the monitors and a few props drawn here: no new
   // art. A wait is the same amber in every era. T (Е), the T button or ?theme= switch; the browser keeps a choice made by key;
-  // the service's config may name the default ("theme"). 'travel' goes through the eras by itself, with a jump between them.
+  // the service's config may name the default ("theme"). Time travel goes through the eras by itself, with a jump between
+  // them: off unless someone turns it on (the hourglass button, Shift+T, ?travel=<minutes>, ?theme=travel, or the config's
+  // "default": "travel"); the browser keeps that choice too.
   const THEME_IDS = ['cozy', 'neon', 'mainframe', 'cubicles'];
   const ERAS = ['mainframe', 'cubicles', 'cozy', 'neon'];                    // the time-travel order: the 1970s, the 1990s, today, tomorrow
-  const THEME_KEYS = ['cozy', 'neon', 'mainframe', 'cubicles', 'travel'];   // the order T goes through
+  const THEME_KEYS = ['cozy', 'neon', 'mainframe', 'cubicles', 'travel'];   // the names a theme goes by; 'travel' turns time travel on
+  const T_ORDER = ['cozy', 'neon', 'mainframe', 'cubicles'];                 // the order T goes through
   const THEME_ALIAS = { today: 'cozy', '1970s': 'mainframe', '70s': 'mainframe', '1990s': 'cubicles', '90s': 'cubicles', tomorrow: 'neon', time: 'travel' };
   const BASE = {}, SETS = {};                                                 // the set's own pieces as loaded; theme id -> its graded pieces
-  const TS = { id: 'cozy', mode: 'cozy', src: 'none', ver: 0, cfg: null, every: 10 * 60000, travel: null, jump: null, note: null };
+  const TS = { id: 'cozy', mode: 'cozy', src: 'none', auto: false, asrc: 'none', ver: 0, cfg: null, every: 10 * 60000, travel: null, jump: null, note: null };
   function themeId(s) { s = String(s || '').toLowerCase(); s = THEME_ALIAS[s] || s; return THEME_KEYS.indexOf(s) >= 0 ? s : null; }
   function themeClock() { const c = window.OfficeView && window.OfficeView.themeClock; return c ? c() : Date.now(); }   // tests move it
   const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -279,9 +282,13 @@
     TS.id = id; TS.ver++;
     hudTheme();
   }
+  function travelQuery() {                                                   // ?travel=<minutes> turns it on at that pace, ?travel=off (or 0) off
+    const q = /[?&]travel=(off|[\d.]+)/i.exec(location.search || '');
+    return !q ? null : q[1].toLowerCase() === 'off' || !(+q[1] > 0) ? { on: false } : { on: true, min: +q[1] };
+  }
   function travelEvery() {
-    const q = /[?&]travel=([\d.]+)/.exec(location.search || ''), cfg = TS.cfg && +TS.cfg.every_min;
-    const min = q ? +q[1] : cfg > 0 ? cfg : 10;
+    const q = travelQuery(), cfg = TS.cfg && +TS.cfg.every_min;
+    const min = q && q.min ? q.min : cfg > 0 ? cfg : 10;
     return Math.max(0.1, Math.min(24 * 60, min || 10)) * 60000;
   }
   function startJump(to, ms) {                                               // the picture tears, flashes and comes back in the other era
@@ -289,36 +296,54 @@
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     TS.jump = { t0: themeClock(), dur: reduce ? 400 : ms, from: TS.id, to, switched: false };
   }
-  function setThemeMode(mode, how) {                                         // how: 'key' (remembered), 'url', 'cfg', 'init'; jump: animate
+  function keep(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* kept for the visit */ } }
+  function kept(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function cfgId() { return TS.cfg ? TS.cfg.id : null; }
+  function setThemeMode(mode, how) {                                         // an era (how.by: 'key' is remembered, 'url', 'cfg', 'init'; jump: animate)
     mode = themeId(mode) || 'cozy';
+    if (mode === 'travel') { setTravel(true, how); return; }                 // the old name: time travel on, from the era on screen
     TS.mode = mode; TS.src = how.by;
-    if (how.by === 'key') { try { localStorage.setItem('office.theme', JSON.stringify({ id: mode, over: TS.cfg ? TS.cfg.id : null })); } catch (e) { /* kept for the visit */ } }
+    if (how.by === 'key') keep('office.theme', { id: mode, over: cfgId() });
     TS.every = travelEvery();
-    if (mode === 'travel') {
-      const at = how.jump ? (ERAS.indexOf(TS.id) + 1) % ERAS.length : Math.max(0, ERAS.indexOf(TS.id));   // a key goes on to the next era at once
-      TS.travel = { t0: themeClock() - at * TS.every };
-      if (how.jump) startJump(ERAS[at], 1700); else if (ERAS[at] !== TS.id) paintTheme(ERAS[at]);
-    } else {
-      TS.travel = null;
-      if (how.jump && TS.ready) startJump(mode, 900); else { TS.jump = null; paintTheme(mode); }
-    }
+    if (TS.auto) TS.travel = { t0: themeClock() - Math.max(0, ERAS.indexOf(mode)) * TS.every };   // travelling on from the era picked
+    if (how.jump && TS.ready) startJump(mode, 900); else { TS.jump = null; paintTheme(mode); }
     if (how.by === 'key' && !TS.jump) TS.note = { at: themeClock(), mode, era: null };
   }
-  function themeInit() {                                                     // ?theme= first, then a choice made here by key, then the config
-    const q = /[?&]theme=([a-z0-9]+)/i.exec(location.search || ''), fromUrl = q && themeId(q[1]);
-    if (fromUrl) { setThemeMode(fromUrl, { by: 'url' }); return; }
-    let kept = null;
-    try { kept = JSON.parse(localStorage.getItem('office.theme') || 'null'); } catch (e) { kept = null; }
-    const cfgId = TS.cfg ? TS.cfg.id : null;
-    if (kept && themeId(kept.id) && (kept.over || null) === cfgId) { setThemeMode(kept.id, { by: 'key' }); return; }
-    setThemeMode(cfgId || 'cozy', { by: cfgId ? 'cfg' : 'init' });
+  function setTravel(on, how) {                                              // time travel on or off; off stays in the era on screen
+    TS.auto = !!on; TS.asrc = how.by;
+    if (how.by === 'key') keep('office.travel', { on: TS.auto, over: cfgId() });
+    TS.every = travelEvery();
+    if (TS.auto) {
+      const from = TS.jump ? TS.jump.to : TS.id;
+      const at = how.jump ? (ERAS.indexOf(from) + 1) % ERAS.length : Math.max(0, ERAS.indexOf(from));   // a key goes on to the next era at once
+      TS.travel = { t0: themeClock() - at * TS.every };
+      TS.mode = ERAS[at];
+      if (how.jump && TS.ready) { startJump(ERAS[at], 1700); TS.jump.first = true; } else if (ERAS[at] !== TS.id) { TS.jump = null; paintTheme(ERAS[at]); }
+    } else {
+      TS.travel = null;
+      TS.mode = TS.jump ? TS.jump.to : TS.id;
+      if (how.by === 'key') { keep('office.theme', { id: TS.mode, over: cfgId() }); TS.note = { at: themeClock(), mode: TS.mode, era: null, off: true }; }
+    }
+  }
+  function themeInit() {                                                     // the era: ?theme=, a choice made here by key, the config; time travel: the same
+    const q = /[?&]theme=([a-z0-9]+)/i.exec(location.search || ''), fromUrl = q && themeId(q[1]), cid = cfgId(), tq = travelQuery();
+    const k = kept('office.theme'), kt = kept('office.travel');
+    const keptId = k && themeId(k.id) && (k.over || null) === cid ? themeId(k.id) : null;
+    const keptTravel = kt && typeof kt.on === 'boolean' && (kt.over || null) === cid ? kt.on : keptId === 'travel' ? true : null;   // 1.2's T kept 'travel'
+    const era = fromUrl && fromUrl !== 'travel' ? fromUrl : keptId && keptId !== 'travel' ? keptId : cid && cid !== 'travel' ? cid : 'cozy';
+    const by = fromUrl && fromUrl !== 'travel' ? 'url' : keptId && keptId !== 'travel' ? 'kept' : cid && cid !== 'travel' ? 'cfg' : 'init';
+    const auto = fromUrl === 'travel' || (tq ? tq.on : keptTravel != null ? keptTravel : cid === 'travel');
+    const aby = fromUrl === 'travel' || tq ? 'url' : keptTravel != null ? 'kept' : cid === 'travel' ? 'cfg' : 'init';
+    TS.auto = false; TS.travel = null;
+    setThemeMode(era, { by });
+    if (auto) setTravel(true, { by: aby }); else TS.asrc = aby;
   }
   function themeConfig(v) {                                                  // "theme" of the service's config: "neon" or {"default": "travel", "every_min": 15}
     const id = themeId(v && typeof v === 'object' ? v.default : v), every = v && typeof v === 'object' ? +v.every_min || null : null;
     const key = (id || '') + ':' + (every || '');
     if (key === (TS.cfg ? TS.cfg.key : ':')) return;
     TS.cfg = id || every ? { id, every_min: every, key } : null;
-    if (TS.src !== 'url') themeInit();
+    themeInit();
   }
   function themeTick() {                                                     // every frame: the travel's next era, the jump's progress
     const now = themeClock();
@@ -331,7 +356,7 @@
     if (j) {
       const p = (now - j.t0) / j.dur;
       if (!j.switched && TS.ready) themeSet(j.to, 8);                       // grade while the picture tears, the rest at the switch
-      if (!j.switched && p >= 0.42) { j.switched = true; paintTheme(j.to); TS.note = { at: now, mode: TS.mode, era: j.to, first: j.first }; }
+      if (!j.switched && p >= 0.42) { j.switched = true; paintTheme(j.to); if (TS.auto) TS.mode = j.to; TS.note = { at: now, mode: TS.mode, era: j.to, travel: TS.auto, first: j.first }; }
       if (p >= 1) TS.jump = null;
     }
   }
@@ -397,7 +422,7 @@
     wireToday: 'СЕГОДНЯ', wireSess: ['сессия', 'сессии', 'сессий'], wireTools: ['вызов инструмента', 'вызова инструментов', 'вызовов инструментов'],
     wireWaited: 'ждали тебя ', wireTimes: ['раз', 'раза', 'раз'], wireMedian: 'медиана ', wireSec: ' с', wireCompact: ['сжатие', 'сжатия', 'сжатий'], wireDelivery: 'доставка ',
     wireFields: 'поля: v t host sid proj ev kind wait', wireNever: 'никогда: ввод инструментов, команды, пути, промпты, вывод', wireOn: 'провод: видно', wireOff: 'провод: скрыт',
-    themes: { cozy: 'Уютный офис', neon: 'Неоновая ночь', mainframe: 'Зал ЭВМ', cubicles: 'Кубиклы', travel: 'Путешествие во времени' },
+    themes: { cozy: 'Уютный офис', neon: 'Неоновая ночь', mainframe: 'Зал ЭВМ', cubicles: 'Кубиклы', travel: 'Путешествие во времени' }, travelOff: 'Путешествие во времени: выкл',
     eras: { mainframe: '1970-е', cubicles: '1990-е', cozy: 'Сегодня', neon: 'Завтра' },
   };
   const HUD = { brand: 'ОФИС', title: 'Офис', work: ['работает', 'работают', 'работают'], wait: ['ждёт тебя', 'ждут тебя', 'ждут тебя'], idle: ['отдыхает', 'отдыхают', 'отдыхают'],
@@ -405,7 +430,7 @@
     eraTag: { mainframe: 'ЭВМ', cubicles: 'Кубиклы', cozy: 'Сегодня', neon: 'Неон' }, menu: 'меню', zoomOut: 'отдалить (−, колесо)', zoomIn: 'приблизить (+, колесо)', uiSmaller: 'интерфейс мельче ([)', uiBigger: 'интерфейс крупнее (])',
     langBtn: 'RU', langTip: 'язык: русский, следующий {next} (L)', full: 'во весь экран (F)', fullExit: 'выйти из полного экрана (F, Esc)',
     musicOn: 'включить музыку (M)', musicOff: 'выключить музыку (M)', quieter: 'тише', louder: 'громче', music: 'музыка', musicOffWord: 'выкл', tapToPlay: 'нажми любую кнопку', wireTip: 'что ушло с машин (I)', voiceOn: 'включить голоса (V)', voiceOff: 'выключить голоса (V)', voiceQuieter: 'голоса тише (↓, 2)', voiceLouder: 'голоса громче (↑, 8)', voices: 'голоса', noVoice: 'на этом устройстве нет голосов',
-    themeTip: 'тема и эпоха (T)', lockTitle: 'ОФИС', lockHint: 'Пароль', lockBtn: 'войти', lockWrong: 'не тот пароль', lockMany: 'много попыток, подожди пару минут', lockNet: 'нет связи с сервисом' };
+    travelTip: 'эпохи меняются сами (Shift+T)', themeTip: 'тема и эпоха (T)', lockTitle: 'ОФИС', lockHint: 'Пароль', lockBtn: 'войти', lockWrong: 'не тот пароль', lockMany: 'много попыток, подожди пару минут', lockNet: 'нет связи с сервисом' };
   const I18N = {
     ru: { name: 'Русский', zones: Object.assign({}, ZONE_TITLES), live: Object.assign({}, LIVE), live3: Object.assign({}, LIVE3), idle: JSON.parse(JSON.stringify(IDLE_LINES)),
       phrases: JSON.parse(JSON.stringify(PHRASES)),
@@ -445,7 +470,7 @@
         wireToday: 'TODAY', wireSess: ['session', 'sessions'], wireTools: ['tool call', 'tool calls'],
         wireWaited: 'waited for you ', wireTimes: ['time', 'times'], wireMedian: 'median ', wireSec: ' s', wireCompact: ['compaction', 'compactions'], wireDelivery: 'delivery ',
         wireFields: 'fields: v t host sid proj ev kind wait', wireNever: 'never: tool input, commands, paths, prompts, output', wireOn: 'wire: shown', wireOff: 'wire: hidden',
-        themes: { cozy: 'Cozy office', neon: 'Neon night', mainframe: 'Mainframe hall', cubicles: 'Cubicles', travel: 'Time travel' },
+        themes: { cozy: 'Cozy office', neon: 'Neon night', mainframe: 'Mainframe hall', cubicles: 'Cubicles', travel: 'Time travel' }, travelOff: 'Time travel: off',
         eras: { mainframe: 'The 1970s', cubicles: 'The 1990s', cozy: 'Today', neon: 'Tomorrow' },
         terms: { 'Сервер': 'Server', 'Сервер в DMZ': 'Server in DMZ', 'GPU-станция': 'GPU station', 'Серверная': 'Server room', 'Личное': 'Personal' } },
       hud: { brand: 'OFFICE', title: 'Office', work: ['working', 'working'], wait: ['waits for you', 'wait for you'], idle: ['resting', 'resting'],
@@ -453,7 +478,7 @@
         eraTag: { mainframe: 'Mainframe', cubicles: 'Cubicles', cozy: 'Today', neon: 'Neon' }, menu: 'menu', zoomOut: 'zoom out (−, wheel)', zoomIn: 'zoom in (+, wheel)', uiSmaller: 'smaller UI ([)', uiBigger: 'bigger UI (])',
         langBtn: 'EN', langTip: 'language: English, next {next} (L)', full: 'full screen (F)', fullExit: 'leave full screen (F, Esc)',
         musicOn: 'play music (M)', musicOff: 'stop music (M)', quieter: 'quieter', louder: 'louder', music: 'music', musicOffWord: 'off', tapToPlay: 'press any key', wireTip: 'what left the machines (I)', voiceOn: 'voices on (V)', voiceOff: 'voices off (V)', voiceQuieter: 'voices quieter (↓, 2)', voiceLouder: 'voices louder (↑, 8)', voices: 'voices', noVoice: 'no voices on this device',
-        themeTip: 'theme and era (T)', lockTitle: 'OFFICE', lockHint: 'Password', lockBtn: 'sign in', lockWrong: 'wrong password', lockMany: 'too many tries, wait a couple of minutes', lockNet: 'no link to the service' } },
+        travelTip: 'eras change by themselves (Shift+T)', themeTip: 'theme and era (T)', lockTitle: 'OFFICE', lockHint: 'Password', lockBtn: 'sign in', lockWrong: 'wrong password', lockMany: 'too many tries, wait a couple of minutes', lockNet: 'no link to the service' } },
     // more languages for the screen; the voices stay English and Russian, so these screens are read aloud in English.
     // Anything a table leaves out shows in English (withEn).
     es: { name: 'Español',
@@ -484,7 +509,7 @@
         wireToday: 'HOY', wireSess: ['sesión', 'sesiones'], wireTools: ['llamada a herramienta', 'llamadas a herramientas'], wireWaited: 'te esperaron ', wireTimes: ['vez', 'veces'],
         wireMedian: 'mediana ', wireSec: ' s', wireCompact: ['compactación', 'compactaciones'], wireDelivery: 'entrega ',
         wireFields: 'campos: v t host sid proj ev kind wait', wireNever: 'nunca: entrada de herramientas, comandos, rutas, prompts, salida', wireOn: 'cable: visible', wireOff: 'cable: oculto',
-        themes: { cozy: 'Oficina acogedora', neon: 'Noche de neón', mainframe: 'Sala del mainframe', cubicles: 'Cubículos', travel: 'Viaje en el tiempo' },
+        themes: { cozy: 'Oficina acogedora', neon: 'Noche de neón', mainframe: 'Sala del mainframe', cubicles: 'Cubículos', travel: 'Viaje en el tiempo' }, travelOff: 'Viaje en el tiempo: apagado',
         eras: { mainframe: 'Los años 70', cubicles: 'Los años 90', cozy: 'Hoy', neon: 'Mañana' } },
       hud: { brand: 'OFICINA', title: 'Oficina', work: ['trabaja', 'trabajan'], wait: ['te espera', 'te esperan'], idle: ['descansa', 'descansan'],
         live: 'en vivo', noLink: 'sin conexión con el servicio', silentSvc: 'el servicio no responde', connecting: 'conectando', loading: 'cargando la oficina…', demo: 'demo',
@@ -492,7 +517,7 @@
         langBtn: 'ES', langTip: 'idioma: español, siguiente {next} (L)', full: 'pantalla completa (F)', fullExit: 'salir de pantalla completa (F, Esc)',
         musicOn: 'poner música (M)', musicOff: 'quitar música (M)', quieter: 'más bajo', louder: 'más alto', music: 'música', musicOffWord: 'no', tapToPlay: 'pulsa cualquier tecla',
         wireTip: 'lo que salió de las máquinas (I)', voiceOn: 'activar voces (V)', voiceOff: 'desactivar voces (V)', voiceQuieter: 'voces más bajo (↓, 2)', voiceLouder: 'voces más alto (↑, 8)', voices: 'voces', noVoice: 'no hay voces en este dispositivo',
-        themeTip: 'tema y época (T)', lockTitle: 'OFICINA', lockHint: 'Contraseña', lockBtn: 'entrar', lockWrong: 'contraseña incorrecta', lockMany: 'demasiados intentos, espera un par de minutos', lockNet: 'sin conexión con el servicio' } },
+        travelTip: 'las épocas cambian solas (Mayús+T)', themeTip: 'tema y época (T)', lockTitle: 'OFICINA', lockHint: 'Contraseña', lockBtn: 'entrar', lockWrong: 'contraseña incorrecta', lockMany: 'demasiados intentos, espera un par de minutos', lockNet: 'sin conexión con el servicio' } },
     de: { name: 'Deutsch',
       zones: { hub: 'Zentrale', flagship: 'Flaggschiff', fleet: 'Flotte', upstream: 'Upstream', programs: 'Programme', content: 'Website & Posts', career: 'Lebenslauf', personal: 'Privat',
         servers: 'Serverraum', kitchen: 'Küche', lounge: 'Lounge', meeting: 'Besprechungsraum' },
@@ -521,7 +546,7 @@
         wireToday: 'HEUTE', wireSess: ['Sitzung', 'Sitzungen'], wireTools: ['Werkzeugaufruf', 'Werkzeugaufrufe'], wireWaited: 'auf dich gewartet ', wireTimes: ['Mal', 'Mal'],
         wireMedian: 'Median ', wireSec: ' s', wireCompact: ['Verdichtung', 'Verdichtungen'], wireDelivery: 'Zustellung ',
         wireFields: 'Felder: v t host sid proj ev kind wait', wireNever: 'nie: Werkzeugeingaben, Befehle, Pfade, Prompts, Ausgaben', wireOn: 'Leitung: sichtbar', wireOff: 'Leitung: verborgen',
-        themes: { cozy: 'Gemütliches Büro', neon: 'Neonnacht', mainframe: 'Großrechnersaal', cubicles: 'Großraumboxen', travel: 'Zeitreise' },
+        themes: { cozy: 'Gemütliches Büro', neon: 'Neonnacht', mainframe: 'Großrechnersaal', cubicles: 'Großraumboxen', travel: 'Zeitreise' }, travelOff: 'Zeitreise: aus',
         eras: { mainframe: 'Die 1970er', cubicles: 'Die 1990er', cozy: 'Heute', neon: 'Morgen' } },
       hud: { brand: 'BÜRO', title: 'Büro', work: ['arbeitet', 'arbeiten'], wait: ['wartet auf dich', 'warten auf dich'], idle: ['macht Pause', 'machen Pause'],
         live: 'live', noLink: 'keine Verbindung zum Dienst', silentSvc: 'der Dienst schweigt', connecting: 'verbinde', loading: 'lade das Büro…', demo: 'Demo',
@@ -529,7 +554,7 @@
         langBtn: 'DE', langTip: 'Sprache: Deutsch, als Nächstes {next} (L)', full: 'Vollbild (F)', fullExit: 'Vollbild verlassen (F, Esc)',
         musicOn: 'Musik an (M)', musicOff: 'Musik aus (M)', quieter: 'leiser', louder: 'lauter', music: 'Musik', musicOffWord: 'aus', tapToPlay: 'eine Taste drücken',
         wireTip: 'was die Rechner verließ (I)', voiceOn: 'Stimmen an (V)', voiceOff: 'Stimmen aus (V)', voiceQuieter: 'Stimmen leiser (↓, 2)', voiceLouder: 'Stimmen lauter (↑, 8)', voices: 'Stimmen', noVoice: 'keine Stimmen auf diesem Gerät',
-        themeTip: 'Thema und Epoche (T)', lockTitle: 'BÜRO', lockHint: 'Passwort', lockBtn: 'anmelden', lockWrong: 'falsches Passwort', lockMany: 'zu viele Versuche, warte ein paar Minuten', lockNet: 'keine Verbindung zum Dienst' } },
+        travelTip: 'Epochen wechseln von selbst (Umschalt+T)', themeTip: 'Thema und Epoche (T)', lockTitle: 'BÜRO', lockHint: 'Passwort', lockBtn: 'anmelden', lockWrong: 'falsches Passwort', lockMany: 'zu viele Versuche, warte ein paar Minuten', lockNet: 'keine Verbindung zum Dienst' } },
     fr: { name: 'Français',
       zones: { hub: 'Siège', flagship: 'Projet phare', fleet: 'Flotte', upstream: 'Upstream', programs: 'Programmes', content: 'Site et articles', career: 'CV', personal: 'Perso',
         servers: 'Salle des serveurs', kitchen: 'Cuisine', lounge: 'Salon', meeting: 'Salle de réunion' },
@@ -558,7 +583,7 @@
         wireToday: 'AUJOURD’HUI', wireSess: ['session', 'sessions'], wireTools: ['appel d’outil', 'appels d’outils'], wireWaited: 'on t’a attendu ', wireTimes: ['fois', 'fois'],
         wireMedian: 'médiane ', wireSec: ' s', wireCompact: ['compaction', 'compactions'], wireDelivery: 'livraison ',
         wireFields: 'champs : v t host sid proj ev kind wait', wireNever: 'jamais : entrées d’outils, commandes, chemins, prompts, sorties', wireOn: 'fil : visible', wireOff: 'fil : masqué',
-        themes: { cozy: 'Bureau douillet', neon: 'Nuit néon', mainframe: 'Salle du mainframe', cubicles: 'Open space à box', travel: 'Voyage dans le temps' },
+        themes: { cozy: 'Bureau douillet', neon: 'Nuit néon', mainframe: 'Salle du mainframe', cubicles: 'Open space à box', travel: 'Voyage dans le temps' }, travelOff: 'Voyage dans le temps : arrêté',
         eras: { mainframe: 'Les années 1970', cubicles: 'Les années 1990', cozy: 'Aujourd’hui', neon: 'Demain' } },
       hud: { brand: 'BUREAU', title: 'Bureau', work: ['travaille', 'travaillent'], wait: ['t’attend', 't’attendent'], idle: ['se repose', 'se reposent'],
         live: 'en direct', noLink: 'pas de lien avec le service', silentSvc: 'le service se tait', connecting: 'connexion', loading: 'chargement du bureau…', demo: 'démo',
@@ -566,7 +591,7 @@
         langBtn: 'FR', langTip: 'langue : français, ensuite {next} (L)', full: 'plein écran (F)', fullExit: 'quitter le plein écran (F, Échap)',
         musicOn: 'mettre la musique (M)', musicOff: 'couper la musique (M)', quieter: 'moins fort', louder: 'plus fort', music: 'musique', musicOffWord: 'non', tapToPlay: 'appuie sur une touche',
         wireTip: 'ce qui a quitté les machines (I)', voiceOn: 'voix activées (V)', voiceOff: 'voix coupées (V)', voiceQuieter: 'voix moins fort (↓, 2)', voiceLouder: 'voix plus fort (↑, 8)', voices: 'voix', noVoice: 'aucune voix sur cet appareil',
-        themeTip: 'thème et époque (T)', lockTitle: 'BUREAU', lockHint: 'Mot de passe', lockBtn: 'entrer', lockWrong: 'mot de passe incorrect', lockMany: 'trop d’essais, attends quelques minutes', lockNet: 'pas de lien avec le service' } },
+        travelTip: 'les époques changent d’elles-mêmes (Maj+T)', themeTip: 'thème et époque (T)', lockTitle: 'BUREAU', lockHint: 'Mot de passe', lockBtn: 'entrer', lockWrong: 'mot de passe incorrect', lockMany: 'trop d’essais, attends quelques minutes', lockNet: 'pas de lien avec le service' } },
     'pt-BR': { name: 'Português (Brasil)',
       zones: { hub: 'Sede', flagship: 'Carro-chefe', fleet: 'Frota', upstream: 'Upstream', programs: 'Programas', content: 'Site e posts', career: 'Currículo', personal: 'Pessoal',
         servers: 'Sala de servidores', kitchen: 'Cozinha', lounge: 'Lounge', meeting: 'Sala de reunião' },
@@ -595,7 +620,7 @@
         wireToday: 'HOJE', wireSess: ['sessão', 'sessões'], wireTools: ['chamada de ferramenta', 'chamadas de ferramentas'], wireWaited: 'esperaram você ', wireTimes: ['vez', 'vezes'],
         wireMedian: 'mediana ', wireSec: ' s', wireCompact: ['compactação', 'compactações'], wireDelivery: 'entrega ',
         wireFields: 'campos: v t host sid proj ev kind wait', wireNever: 'nunca: entrada de ferramentas, comandos, caminhos, prompts, saída', wireOn: 'fio: visível', wireOff: 'fio: oculto',
-        themes: { cozy: 'Escritório aconchegante', neon: 'Noite de neon', mainframe: 'Sala do mainframe', cubicles: 'Baias', travel: 'Viagem no tempo' },
+        themes: { cozy: 'Escritório aconchegante', neon: 'Noite de neon', mainframe: 'Sala do mainframe', cubicles: 'Baias', travel: 'Viagem no tempo' }, travelOff: 'Viagem no tempo: desligada',
         eras: { mainframe: 'Anos 1970', cubicles: 'Anos 1990', cozy: 'Hoje', neon: 'Amanhã' } },
       hud: { brand: 'ESCRITÓRIO', title: 'Escritório', work: ['trabalha', 'trabalham'], wait: ['espera você', 'esperam você'], idle: ['descansa', 'descansam'],
         live: 'ao vivo', noLink: 'sem conexão com o serviço', silentSvc: 'o serviço está mudo', connecting: 'conectando', loading: 'carregando o escritório…', demo: 'demo',
@@ -603,7 +628,7 @@
         langBtn: 'PT', langTip: 'idioma: português, próximo {next} (L)', full: 'tela cheia (F)', fullExit: 'sair da tela cheia (F, Esc)',
         musicOn: 'tocar música (M)', musicOff: 'parar música (M)', quieter: 'mais baixo', louder: 'mais alto', music: 'música', musicOffWord: 'não', tapToPlay: 'aperte qualquer tecla',
         wireTip: 'o que saiu das máquinas (I)', voiceOn: 'ligar vozes (V)', voiceOff: 'desligar vozes (V)', voiceQuieter: 'vozes mais baixo (↓, 2)', voiceLouder: 'vozes mais alto (↑, 8)', voices: 'vozes', noVoice: 'nenhuma voz neste aparelho',
-        themeTip: 'tema e época (T)', lockTitle: 'ESCRITÓRIO', lockHint: 'Senha', lockBtn: 'entrar', lockWrong: 'senha errada', lockMany: 'tentativas demais, espere uns minutos', lockNet: 'sem conexão com o serviço' } },
+        travelTip: 'as épocas mudam sozinhas (Shift+T)', themeTip: 'tema e época (T)', lockTitle: 'ESCRITÓRIO', lockHint: 'Senha', lockBtn: 'entrar', lockWrong: 'senha errada', lockMany: 'tentativas demais, espere uns minutos', lockNet: 'sem conexão com o serviço' } },
     'zh-CN': { name: '简体中文',
       zones: { hub: '总部', flagship: '旗舰', fleet: '舰队', upstream: '上游', programs: '项目计划', content: '网站和文章', career: '简历', personal: '个人',
         servers: '机房', kitchen: '厨房', lounge: '休息室', meeting: '会议室' },
@@ -631,7 +656,7 @@
         wireToday: '今天', wireSess: ['个会话'], wireTools: ['次工具调用'], wireWaited: '等你 ', wireTimes: ['次'],
         wireMedian: '中位数 ', wireSec: ' 秒', wireCompact: ['次压缩'], wireDelivery: '送达 ',
         wireFields: '字段：v t host sid proj ev kind wait', wireNever: '从不发送：工具输入、命令、路径、提示词、输出', wireOn: '线路：显示', wireOff: '线路：隐藏',
-        themes: { cozy: '温馨办公室', neon: '霓虹之夜', mainframe: '大型机机房', cubicles: '格子间', travel: '时光旅行' },
+        themes: { cozy: '温馨办公室', neon: '霓虹之夜', mainframe: '大型机机房', cubicles: '格子间', travel: '时光旅行' }, travelOff: '时光旅行：关',
         eras: { mainframe: '1970年代', cubicles: '1990年代', cozy: '今天', neon: '明天' } },
       hud: { brand: '办公室', title: '办公室', work: ['在工作'], wait: ['在等你'], idle: ['在休息'],
         live: '直播中', noLink: '无法连接服务', silentSvc: '服务没有响应', connecting: '连接中', loading: '正在加载办公室…', demo: '演示',
@@ -639,7 +664,7 @@
         langBtn: 'ZH', langTip: '语言：简体中文，下一个 {next}（L）', full: '全屏（F）', fullExit: '退出全屏（F，Esc）',
         musicOn: '播放音乐（M）', musicOff: '停止音乐（M）', quieter: '小声', louder: '大声', music: '音乐', musicOffWord: '关', tapToPlay: '按任意键',
         wireTip: '离开机器的内容（I）', voiceOn: '打开语音（V）', voiceOff: '关闭语音（V）', voiceQuieter: '语音小声（↓，2）', voiceLouder: '语音大声（↑，8）', voices: '语音', noVoice: '此设备没有语音',
-        themeTip: '主题和时代（T）', lockTitle: '办公室', lockHint: '密码', lockBtn: '登录', lockWrong: '密码错误', lockMany: '尝试次数过多，请等几分钟', lockNet: '无法连接服务' } },
+        travelTip: '时代自动更替（Shift+T）', themeTip: '主题和时代（T）', lockTitle: '办公室', lockHint: '密码', lockBtn: '登录', lockWrong: '密码错误', lockMany: '尝试次数过多，请等几分钟', lockNet: '无法连接服务' } },
     ja: { name: '日本語',
       zones: { hub: '本部', flagship: 'フラッグシップ', fleet: 'フリート', upstream: 'アップストリーム', programs: 'プログラム', content: 'サイトと記事', career: '履歴書', personal: '個人',
         servers: 'サーバールーム', kitchen: 'キッチン', lounge: 'ラウンジ', meeting: '会議室' },
@@ -667,7 +692,7 @@
         wireToday: '今日', wireSess: ['セッション'], wireTools: ['ツール呼び出し'], wireWaited: 'あなたを待った回数 ', wireTimes: ['回'],
         wireMedian: '中央値 ', wireSec: ' 秒', wireCompact: ['回の圧縮'], wireDelivery: '配送 ',
         wireFields: 'フィールド：v t host sid proj ev kind wait', wireNever: '送らないもの：ツール入力、コマンド、パス、プロンプト、出力', wireOn: '回線：表示', wireOff: '回線：非表示',
-        themes: { cozy: '居心地のいいオフィス', neon: 'ネオンの夜', mainframe: 'メインフレーム室', cubicles: 'パーティション', travel: 'タイムトラベル' },
+        themes: { cozy: '居心地のいいオフィス', neon: 'ネオンの夜', mainframe: 'メインフレーム室', cubicles: 'パーティション', travel: 'タイムトラベル' }, travelOff: 'タイムトラベル：オフ',
         eras: { mainframe: '1970年代', cubicles: '1990年代', cozy: '今日', neon: '明日' } },
       hud: { brand: 'オフィス', title: 'オフィス', work: ['作業中'], wait: ['あなたを待っている'], idle: ['休憩中'],
         live: 'ライブ', noLink: 'サービスにつながらない', silentSvc: 'サービスが応答しない', connecting: '接続中', loading: 'オフィスを読み込み中…', demo: 'デモ',
@@ -675,7 +700,7 @@
         langBtn: 'JA', langTip: '言語：日本語、次は {next}（L）', full: '全画面（F）', fullExit: '全画面を終了（F、Esc）',
         musicOn: '音楽をかける（M）', musicOff: '音楽を止める（M）', quieter: '小さく', louder: '大きく', music: '音楽', musicOffWord: 'オフ', tapToPlay: 'どれかキーを押して',
         wireTip: 'マシンから出たもの（I）', voiceOn: '声をオン（V）', voiceOff: '声をオフ（V）', voiceQuieter: '声を小さく（↓、2）', voiceLouder: '声を大きく（↑、8）', voices: '声', noVoice: 'この端末には声がない',
-        themeTip: 'テーマと時代（T）', lockTitle: 'オフィス', lockHint: 'パスワード', lockBtn: 'ログイン', lockWrong: 'パスワードが違います', lockMany: '試行が多すぎます、数分待ってください', lockNet: 'サービスにつながらない' } },
+        travelTip: '時代がひとりでに移り変わる（Shift+T）', themeTip: 'テーマと時代（T）', lockTitle: 'オフィス', lockHint: 'パスワード', lockBtn: 'ログイン', lockWrong: 'パスワードが違います', lockMany: '試行が多すぎます、数分待ってください', lockNet: 'サービスにつながらない' } },
   };
   let LANG = 'ru';
   let ROOMS = {};                                                           // room titles from the service's config, else the page's own
@@ -1100,6 +1125,7 @@
       model = m || model;
       ROOMS = (model && model.rooms) || {};
       if (model && model.theme !== undefined) themeConfig(model.theme);   // the config's default theme (the page alone paints it)
+      if (model && model.holidays !== undefined) holidayConfig(model.holidays);   // and the regions whose holidays it shows
       const seen = new Set();
       (model.people || []).forEach((m1) => {
         seen.add(m1.id);
@@ -1352,17 +1378,21 @@
       if (TS.note && TS.note !== noteSeen) {                                // a title for the era or the theme just shown
         noteSeen = TS.note;
         const n = TS.note, th = U.themes || {}, er = U.eras || {};
-        if (n.era && TS.mode === 'travel') cam.banner = { t0: performance.now(), text: (n.first ? th.travel + ' · ' : '') + er[n.era] + ' · ' + th[n.era] };
-        else if (n.era || n.mode !== 'travel') cam.banner = { t0: performance.now(), quick: !n.era, text: th[n.era || n.mode] };
+        if (n.off) cam.banner = { t0: performance.now(), quick: true, text: U.travelOff };
+        else if (n.era && n.travel) cam.banner = { t0: performance.now(), text: (n.first ? th.travel + ' · ' : '') + er[n.era] + ' · ' + th[n.era] };
+        else cam.banner = { t0: performance.now(), quick: !n.era, text: th[n.era || n.mode] };
       }
     }
-    me.themeNext = function () {                                            // T: the next theme, then time travel, then round again
-      const i = THEME_KEYS.indexOf(TS.mode), next = THEME_KEYS[(i + 1) % THEME_KEYS.length];
+    me.themeNext = function () {                                            // T: the next era from the one on screen; time travel goes on from it
+      const cur = TS.jump ? TS.jump.to : TS.id, next = T_ORDER[(T_ORDER.indexOf(cur) + 1) % T_ORDER.length];
       setThemeMode(next, { by: 'key', jump: !!scene });
-      if (TS.jump) TS.jump.first = next === 'travel';
       return next;
     };
-    me.themeState = () => ({ mode: TS.mode, id: TS.id, jump: !!TS.jump, src: TS.src, every: TS.every });   // tests
+    me.travelToggle = function () {                                         // the hourglass (Shift+T): eras change by themselves, or stay
+      setTravel(!TS.auto, { by: 'key', jump: !!scene });
+      return TS.auto;
+    };
+    me.themeState = () => ({ mode: TS.mode, id: TS.id, auto: TS.auto, jump: !!TS.jump, src: TS.src, asrc: TS.asrc, every: TS.every });   // tests
 
     function spr(key, w, h, paint) {                                        // an era's still piece, painted once: one drawImage a frame instead of many rects
       const c = TH._spr || (TH._spr = {});
@@ -1979,8 +2009,25 @@
     // red lanterns; Easter (Western and Orthodox, Saturday to Monday): bunting and a basket of eggs; Programmers' Day, the
     // 256th day of the year: a garland that reads 100000000; Halloween, 25 to 31 October: orange and violet lights, bats at
     // night, a carved pumpkin with a candle. At dusk and at night the lights glow.
+    // More days of the world: Women's Day (8 March), Pi Day (14 March), St Patrick's Day, April Fools' Day, Earth Day (22 April),
+    // Diwali (Lakshmi Puja and two days each side, from a table) and Hanukkah (eight nights, the first candle the evening
+    // before 25 Kislev, from a table). Days of Canada and the United States, by region: Groundhog Day, Mother's Day (the second
+    // Sunday of May), Father's Day (the third Sunday of June), Canada Day, Independence Day, Thanksgiving (Canada: the second
+    // Monday of October and the weekend before it; the United States: the fourth Thursday of November and the three days
+    // after), Remembrance Day and Veterans Day (11 November, a poppy on each window, nothing else). The world's days are
+    // always on; the region comes from the config's "holidays" (["world", "ca", "us"]), ?holidays=ca,us, or else the
+    // browser's language (en-CA, fr-CA: Canada; en-US, es-US: the United States).
     const XMAS_BULBS = ['#ff5a4e', '#ffd35a', '#5ee07a', '#6ab8ff', '#ff8fd0'];
-    const SEASONS = ['winter', 'spring', 'summer', 'autumn'], HOLIDAYS = ['xmas', 'newyear', 'valentine', 'lunar', 'easter', 'progday', 'halloween'];
+    const SEASONS = ['winter', 'spring', 'summer', 'autumn'], HOLIDAYS = ['xmas', 'newyear', 'valentine', 'lunar', 'easter', 'progday', 'halloween',
+      'womensday', 'piday', 'stpatrick', 'aprilfools', 'earthday', 'diwali', 'hanukkah',
+      'groundhog', 'mothersday', 'fathersday', 'canadaday', 'july4', 'thanksgiving', 'remembrance', 'veterans'];
+    const REGIONS = ['world', 'ca', 'us'];
+    // Lakshmi Puja, the main day of Diwali [month from 0, day] (Drik Panchang, New Delhi; read 2026-12-04); a city a day off
+    // from it still falls inside the five days shown
+    const DIWALI = { 2026: [10, 8], 2027: [9, 29], 2028: [9, 17], 2029: [10, 5], 2030: [9, 26], 2031: [10, 14], 2032: [10, 2], 2033: [9, 22], 2034: [10, 10], 2035: [9, 30] };
+    // 25 Kislev, Hanukkah's first day [month from 0, day]; the Hebrew calendar is arithmetic, these match Hebcal
+    const HANUKKAH = { 2026: [11, 5], 2027: [11, 25], 2028: [11, 13], 2029: [11, 2], 2030: [11, 21], 2031: [11, 10], 2032: [10, 28], 2033: [11, 17], 2034: [11, 7], 2035: [11, 26], 2036: [11, 14] };
+    const nthDow = (y, m, dow, n) => 1 + ((dow - new Date(y, m, 1).getDay() + 7) % 7) + (n - 1) * 7;   // the day of the month of the nth weekday
     const LUNAR = { 2026: [1, 17], 2027: [1, 6], 2028: [0, 26], 2029: [1, 13], 2030: [1, 3], 2031: [0, 23], 2032: [1, 11], 2033: [0, 31], 2034: [1, 19], 2035: [1, 8], 2036: [0, 28] };
     const MID_DOY = { winter: 15, spring: 105, summer: 196, autumn: 288 };   // a forced season's day for the length of the day
     const dayNum = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
@@ -1990,8 +2037,10 @@
       const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
       return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
     }
-    function calendar(d) {                                                  // the season and the holidays of one date
+    function calendar(d, reg) {                                             // the season and the holidays of one date; reg: ['ca', 'us'] or fewer
       const y = d.getFullYear(), m = d.getMonth(), dd = d.getDate(), n = dayNum(d), doy = n - dayNum(new Date(y, 0, 1)) + 1, hol = [];
+      const ca = (reg || []).indexOf('ca') >= 0, us = (reg || []).indexOf('us') >= 0;
+      let han = null;
       if (m === 11 || (m === 0 && dd <= 7)) hol.push('xmas');
       if ((m === 11 && dd === 31) || (m === 0 && dd === 1)) hol.push('newyear');
       if (m === 1 && dd === 14) hol.push('valentine');
@@ -1999,15 +2048,43 @@
       if ([easterOf(y), easterOf(y, true)].some((e) => Math.abs(n - dayNum(e)) <= 1)) hol.push('easter');
       if (doy === 256) hol.push('progday');
       if (m === 9 && dd >= 25) hol.push('halloween');
-      return { season: SEASONS[Math.floor(((m + 1) % 12) / 3)], hol, doy, y };
+      if (m === 2 && dd === 8) hol.push('womensday');
+      if (m === 2 && dd === 14) hol.push('piday');
+      if (m === 2 && dd === 17) hol.push('stpatrick');
+      if (m === 3 && dd === 1) hol.push('aprilfools');
+      if (m === 3 && dd === 22) hol.push('earthday');
+      const dw = DIWALI[y]; if (dw && Math.abs(n - dayNum(new Date(y, dw[0], dw[1]))) <= 2) hol.push('diwali');
+      [y, y - 1].some((yy) => { const hk = HANUKKAH[yy], k = hk ? n - dayNum(new Date(yy, hk[0], hk[1])) : -9; if (k >= -1 && k <= 7) { hol.push('hanukkah'); han = k; return true; } return false; });
+      if ((ca || us) && m === 1 && dd === 2) hol.push('groundhog');
+      if ((ca || us) && m === 4 && dd === nthDow(y, 4, 0, 2)) hol.push('mothersday');
+      if ((ca || us) && m === 5 && dd === nthDow(y, 5, 0, 3)) hol.push('fathersday');
+      if (ca && m === 6 && dd === 1) hol.push('canadaday');
+      if (us && m === 6 && dd === 4) hol.push('july4');
+      const tca = nthDow(y, 9, 1, 2), tus = nthDow(y, 10, 4, 4);
+      if ((ca && m === 9 && dd >= tca - 2 && dd <= tca) || (us && m === 10 && dd >= tus && dd <= tus + 3)) hol.push('thanksgiving');
+      if (ca && m === 10 && dd === 11) hol.push('remembrance');
+      if (us && m === 10 && dd === 11) hol.push('veterans');
+      return { season: SEASONS[Math.floor(((m + 1) % 12) / 3)], hol, doy, y, han };
+    }
+    let HOL_CFG = null;                                                     // the config's "holidays", as the snapshot brings it
+    function holidayConfig(v) {
+      const r = Array.isArray(v) ? v.map((x) => String(x).trim().toLowerCase()).filter((x) => REGIONS.indexOf(x) >= 0) : null;
+      HOL_CFG = r && r.length ? r : null; CAL = null;
+    }
+    function regionsNow() {                                                 // where the holidays come from: tests, the address, the config, the browser
+      const V = window.OfficeView || {}, q = /[?&]holidays=([a-z,]+)/i.exec(location.search || '');
+      const r = Array.isArray(V.holidays) ? V.holidays : q ? q[1].toLowerCase().split(',') : HOL_CFG;
+      if (r) return r.filter((x) => x === 'ca' || x === 'us');
+      const l = String((navigator.languages && navigator.languages[0]) || navigator.language || ''), c = (/^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(l) || [])[1];
+      return c && /^(ca|us)$/i.test(c) ? [c.toLowerCase()] : [];
     }
     let calAt = -1e9, calOf = '', CAL = null;
     function cal() {                                                        // the office's season and holidays, looked at every 10 s or when forced
-      const V = window.OfficeView || {}, key = String(V.date) + '|' + V.season + '|' + V.xmas, now = Date.now();
+      const V = window.OfficeView || {}, reg = regionsNow(), key = String(V.date) + '|' + V.season + '|' + V.xmas + '|' + reg.join(','), now = Date.now();
       if (CAL && key === calOf && now - calAt < 10000) return CAL;
       calAt = now; calOf = key;
       const q = location.search || '', ds = typeof V.date === 'string' ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(V.date) : /[?&]date=(\d{4})-(\d\d)-(\d\d)\b/.exec(q);
-      const c = calendar(ds ? new Date(+ds[1], +ds[2] - 1, +ds[3]) : new Date());
+      const c = calendar(ds ? new Date(+ds[1], +ds[2] - 1, +ds[3]) : new Date(), reg);
       const sq = /[?&]season=(winter|spring|summer|autumn)\b/.exec(q), forced = SEASONS.indexOf(V.season) >= 0 ? V.season : sq ? sq[1] : null, s = forced || c.season;
       let hol = c.hol.slice();
       const hq = /[?&]holiday=([a-z,]+)/.exec(q); if (hq) hq[1].split(',').forEach((h) => { if (HOLIDAYS.indexOf(h) >= 0 && hol.indexOf(h) < 0) hol.push(h); });
@@ -2016,7 +2093,7 @@
       if (xo === false) hol = hol.filter((h) => h !== 'xmas');
       const doy = forced ? MID_DOY[forced] : c.doy, has = (h) => hol.indexOf(h) >= 0;
       const snow = has('xmas') || (s === 'winter' && rnd(c.doy, c.y) < 0.5);   // in Christmas time it snows; the rest of the winter on about half the days
-      CAL = { season: s, hol, doy, snow, has, dayK: 1 + 0.16 * Math.cos(2 * Math.PI * (doy + 10) / 365.25),
+      CAL = { season: s, hol, doy, snow, has, reg, han: c.han != null ? c.han : has('hanukkah') ? 7 : null, dayK: 1 + 0.16 * Math.cos(2 * Math.PI * (doy + 10) / 365.25),
         fall: snow ? 'snow' : s === 'spring' ? 'petals' : s === 'autumn' ? 'leaves' : null };
       return CAL;
     }
@@ -2079,27 +2156,81 @@
       ctx.fillStyle = '#120a14'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x - 2, y - 1 + up * 2, 1, 1); ctx.fillRect(x + 2, y - 1 + up * 2, 1, 1);
     }
     const FIREWORK_COLS = ['#ffd35a', '#ff6ad5', '#6ae0ff', '#9dff8a', '#ffffff', '#ff7a4a'];   // never FW: that is the free sprites' frame width
-    function fireworksIn(w, i, t) {                                         // New Year's Eve and Day at night: bursts over the houses
+    const FIREWORKS = { canadaday: ['#ff3b3b', '#ffffff', '#ff8a7a'], july4: ['#ff3b3b', '#ffffff', '#5a8aff'] };   // Canada Day, the Fourth
+    function fireworksIn(w, i, t, cols) {                                   // New Year's Eve and Day at night: bursts over the houses
+      cols = cols || FIREWORK_COLS;
       const tt = reduce ? 0.6 : t;
       for (let b = 0; b < 2; b++) {
         const per = 2.6 + b * 0.9, c = ((tt + rnd(i, b + 81) * per) % per) / per; if (c > 0.55) continue;
         const k = c / 0.55, n = Math.floor((tt + rnd(i, b + 81) * per) / per), cx = w.x + 6 + Math.floor(rnd(i * 3 + n, b + 83) * 20), cy = 9 + Math.floor(rnd(n, i + b + 84) * 5);
-        ctx.fillStyle = FIREWORK_COLS[(i + n + b) % FIREWORK_COLS.length]; ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+        ctx.fillStyle = cols[(i + n + b) % cols.length]; ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
         if (k < 0.12) ctx.fillRect(cx, cy + Math.round((0.12 - k) * 60), 1, 1);   // the rocket going up
         else { const r = 1 + Math.round(k * 4); for (let a = 0; a < 8; a++) { const x = cx + Math.round(Math.cos(a * Math.PI / 4) * r), y = cy + Math.round(Math.sin(a * Math.PI / 4) * r); if (x > w.x + 2 && x < w.x + 29 && y > 5 && y < 22) ctx.fillRect(x, y, 1, 1); } }
         ctx.globalAlpha = 1;
       }
     }
-    // the holiday's string over each window: Christmas keeps its garland; then lanterns, hearts, bunting, Halloween lights, binary
-    const HOL_STRING = ['xmas', 'lunar', 'valentine', 'easter', 'halloween', 'progday'];
+    // the holiday's string over each window: Christmas keeps its garland; then lanterns, hearts, bunting, Halloween lights, binary;
+    // a day's own string when two days meet goes by this order. The newer strings do not move, so each is drawn once and put
+    // up over every window as one picture.
+    const HOL_STRING = ['xmas', 'lunar', 'diwali', 'hanukkah', 'valentine', 'stpatrick', 'easter', 'mothersday', 'fathersday', 'canadaday', 'july4',
+      'thanksgiving', 'halloween', 'progday', 'piday', 'womensday', 'aprilfools', 'earthday'];
+    const STILL_STRINGS = { diwali: 1, stpatrick: 1, mothersday: 1, fathersday: 1, canadaday: 1, july4: 1, thanksgiving: 1, piday: 1, womensday: 1, aprilfools: 1, earthday: 1 };
+    const DIGITS = { 3: ['###', '..#', '.##', '..#', '###'], 1: ['.#.', '##.', '.#.', '.#.', '###'], 4: ['#.#', '#.#', '###', '..#', '..#'],
+      5: ['###', '#..', '###', '..#', '###'], 9: ['###', '#.#', '###', '..#', '###'], '.': ['...', '...', '...', '...', '.#.'] };
+    const strSpr = {};
+    function stringSprite(h) {                                              // one window's string for a day whose string stands still
+      if (strSpr[h]) return strSpr[h];
+      const c = cv(44, 14), g = c.getContext('2d'), P = (col, x, y, ww, hh) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); };
+      const sag = (x) => 1 + Math.round(4 * Math.sin(Math.PI * x / 38)), line = (col) => { for (let x = 0; x <= 38; x++) P(col, x, sag(x), 1, 1); };
+      const along = (n, f) => { for (let k = 0; k < n; k++) { const x = 3 + Math.round(k * 32 / (n - 1)); f(x, sag(x) + 1, k); } };
+      if (h === 'diwali') {                                                 // a garland of marigolds, two rows of flowers, three strands hanging
+        for (let x = 0; x <= 38; x++) { P(x % 2 ? '#ffb02a' : '#ff8a1e', x, sag(x), 1, 1); P(x % 3 ? '#ffc83a' : '#e8701a', x, sag(x) + 1, 1, 1); }
+        [9, 19, 29].forEach((x) => { for (let k = 0; k < 3; k++) P(k % 2 ? '#ffc83a' : '#ff8a1e', x, sag(x) + 2 + k, 1, 1); P('#d8282a', x, sag(x) + 5, 1, 1); });
+      } else if (h === 'stpatrick') {                                       // shamrocks
+        line('#2e5a30');
+        along(5, (x, y) => { P('#3fae4a', x, y, 1, 1); P('#7ad66a', x, y, 1, 1); P('#3fae4a', x - 1, y + 1, 1, 1); P('#2e8a3a', x, y + 1, 1, 1); P('#3fae4a', x + 1, y + 1, 1, 1); P('#2e6b30', x, y + 2, 1, 1); });
+      } else if (h === 'womensday') {                                       // sprigs of mimosa
+        line('#4a6a32');
+        along(5, (x, y) => { [[0, 0], [-1, 1], [1, 1], [0, 2], [-1, 3], [1, 3]].forEach(([dx, dy], j) => P(j % 2 ? '#ffd83a' : '#fff08a', x + dx, y + dy, 1, 1)); P('#5a9a3a', x, y + 1, 1, 1); P('#5a9a3a', x, y + 4, 1, 1); });
+      } else if (h === 'piday') {                                           // 3.14159 on paper cards
+        line('#5a4a3a');
+        '3.14159'.split('').forEach((ch, k) => {
+          const x = 2 + k * 5, y = sag(x + 2) + 1;
+          P('#f3e3c2', x, y, 5, 7); P('#c8a878', x, y + 6, 5, 1);
+          DIGITS[ch].forEach((row, j) => [...row].forEach((b, i) => { if (b === '#') P('#7a3a14', x + 1 + i, y + 1 + j, 1, 1); }));
+        });
+      } else if (h === 'aprilfools') {                                      // a jester's diamonds
+        line('#5a4a3a');
+        along(7, (x, y, k) => { const c1 = ['#e8304a', '#ffd23a', '#3fae4a', '#4a7fd0'][k % 4]; P(c1, x, y, 1, 1); P(c1, x - 1, y + 1, 3, 1); P(c1, x, y + 2, 1, 1); P('#ffe9a8', x, y + 3, 1, 1); });
+      } else if (h === 'earthday') {                                        // leaves
+        line('#4a5a32');
+        along(7, (x, y, k) => { const c1 = k % 2 ? '#4aa84a' : '#7ad66a'; P(c1, x, y, 2, 1); P(c1, x - 1, y + 1, 3, 1); P(c1, x - 1, y + 2, 2, 1); P('#2e6b30', x, y + 1, 1, 1); });
+      } else if (h === 'mothersday') {                                      // flowers
+        line('#4a6a32');
+        along(5, (x, y, k) => { const c1 = ['#ff8fb8', '#e8304a', '#ffffff'][k % 3]; P(c1, x, y, 1, 1); P(c1, x - 1, y + 1, 1, 1); P(c1, x + 1, y + 1, 1, 1); P(c1, x, y + 2, 1, 1); P('#ffd23a', x, y + 1, 1, 1); });
+      } else if (h === 'fathersday') {                                      // neckties
+        line('#5a4a3a');
+        along(5, (x, y, k) => { const c1 = ['#2a4a9a', '#9a2a3a', '#2a7a5a'][k % 3]; P('#1a1a2a', x, y, 1, 1); P(c1, x, y + 1, 1, 2); P(c1, x - 1, y + 3, 3, 2); P('#ffffff55', x - 1, y + 3, 1, 1); P(c1, x, y + 5, 1, 1); });
+      } else if (h === 'canadaday' || h === 'july4') {                      // pennants: red and white; red, white and blue
+        line('#5a4a3a');
+        const cols = h === 'canadaday' ? ['#d8282a', '#f4f0e8'] : ['#d8282a', '#f4f0e8', '#2a4a9a'];
+        for (let k = 0; k < 7; k++) { const x = 2 + k * 5, y = sag(x + 2) + 1, c1 = cols[k % cols.length]; P(c1, x, y, 5, 1); P(c1, x + 1, y + 1, 3, 1); P(c1, x + 2, y + 2, 1, 1); if (c1 === '#2a4a9a') P('#ffffff', x + 2, y, 1, 1); }
+      } else if (h === 'thanksgiving') {                                    // autumn leaves
+        line('#5a4a3a');
+        along(7, (x, y, k) => { const c1 = ['#d9782e', '#c4462a', '#e8b83a', '#a85a24'][k % 4]; P(c1, x - 1, y, 1, 1); P(c1, x + 1, y, 1, 1); P(c1, x - 1, y + 1, 3, 1); P(c1, x, y + 2, 1, 1); P('#6a3a1a', x, y + 3, 1, 1); });
+      }
+      strSpr[h] = c;
+      return c;
+    }
     function drawDecor(t, C) {
       const h = HOL_STRING.find((k) => C.has(k));
       if (!h) return;
       if (h === 'xmas') { drawGarlands(t); return; }
+      if (STILL_STRINGS[h]) { const sp = stringSprite(h); scene.windows.forEach((w) => ctx.drawImage(sp, w.x - 3, 0)); return; }
       const sag = (x) => 1 + Math.round(4 * Math.sin(Math.PI * x / 38)), P = (c, x, y, ww, hh) => { ctx.fillStyle = c; ctx.fillRect(x, y, ww, hh); };
       scene.windows.forEach((w, wi) => {
         const x0 = w.x - 3;
-        if (h !== 'lunar') for (let x = 0; x <= 38; x++) P(h === 'halloween' ? '#1a1218' : '#5a4a3a', x0 + x, sag(x), 1, 1);   // the string
+        if (h !== 'lunar') for (let x = 0; x <= 38; x++) P(h === 'halloween' || h === 'hanukkah' ? '#1a1218' : '#5a4a3a', x0 + x, sag(x), 1, 1);   // the string
         if (h === 'lunar') [8, 30].forEach((x, k) => {                       // two red lanterns on cords
           const lx = x0 + x, sw = reduce ? 0 : Math.round(Math.sin(t * 1.3 + wi + k) * 0.6);
           P('#3a2a1a', lx + 1, 0, 1, 2); P('#f2c14e', lx - 1 + sw, 2, 5, 1); P('#d8282a', lx - 2 + sw, 3, 7, 4); P('#ff5a4a', lx - 1 + sw, 3, 2, 4);
@@ -2111,6 +2242,8 @@
           P(c, x, y, 3, 1); P(c, x + 1, y + 1, 1, 1); }
         else if (h === 'halloween') for (let k = 1; k <= 5; k++) { const x = x0 + Math.round(38 * k / 6), y = sag(x - x0) + 1, n = wi * 5 + k, on = twinkle(t, n);   // orange and violet lights
           P(on ? (n % 2 ? '#ff8a1e' : '#a35cff') : '#3a2a30', x, y, 1, 2); }
+        else if (h === 'hanukkah') for (let k = 1; k <= 5; k++) { const x = x0 + Math.round(38 * k / 6), y = sag(x - x0) + 1, n = wi * 5 + k, on = twinkle(t, n);   // blue and white lights
+          P(on ? (n % 2 ? '#5a9aff' : '#f4f8ff') : '#2a3248', x, y, 1, 2); }
         else if (h === 'progday') '100000000'.split('').forEach((b, k) => {   // 256 in binary, one card a digit
           const x = x0 + 2 + k * 4, y = sag(x - x0) + 1;
           P('#0b1a10', x, y, 3, 4);
@@ -2119,22 +2252,93 @@
         });
       });
     }
+    function menorahWin() { const ws = scene.windows.slice().sort((a, b) => a.x - b.x); return ws[Math.floor(ws.length / 2)]; }   // one window, near the middle
+    function hanukkahLit(C, L) { return C.han == null ? 0 : Math.max(0, Math.min(8, C.han + 1 + (L.dark > 0.3 ? 1 : 0))); }   // the candles: tonight's at dusk
+    function drawSills(t, C, L) {                                           // what stands on the inner sills, in front of the glass
+      const P = (c, x, y, ww, hh) => { ctx.fillStyle = c; ctx.fillRect(x, y, ww, hh); }, lit = L.dark > 0.3;
+      if (C.has('diwali')) scene.windows.forEach((w, wi) => [5, 16, 27].forEach((dx, k) => {   // three clay lamps on each sill
+        const x = w.x + dx, fl = reduce ? 1 : twinkle(t * 2.2, wi * 3 + k) ? 1 : 0;
+        P('#c8743a', x - 2, 22, 5, 1); P('#e8945a', x - 2, 22, 1, 1); P('#7a3a14', x - 1, 23, 3, 1);   // on the sill: the rim, the bowl
+        P('#ff9a2a', x, 21, 1, 1); if (fl || lit) P('#ffe08a', x, 20, 1, 1);
+      }));
+      if (C.has('hanukkah')) {                                              // a menorah: nine branches, a candle for each night so far, the helper in the middle
+        const w = menorahWin(), cx = w.x + 16, n = hanukkahLit(C, L), gold = '#d8a838', dim = '#a87a28';
+        P(dim, cx - 2, 23, 5, 1); P(gold, cx - 1, 22, 3, 1); P(gold, cx, 18, 1, 4); P(gold, cx - 8, 18, 17, 1); P(dim, cx - 8, 19, 17, 1); P(gold, cx, 15, 1, 3);
+        const places = [8, 7, 6, 5, 3, 2, 1, 0];                            // from the right, as they are placed
+        for (let k = 0; k < n; k++) { const x = cx - 8 + places[k] * 2; P(gold, x, 17, 1, 1); P(k % 2 ? '#cfe0ff' : '#f4f0e8', x, 15, 1, 2); if (lit) { P('#ffb83a', x, 14, 1, 1); if (reduce || twinkle(t, k + 60)) P('#fff2b0', x, 13, 1, 1); } }
+        if (n) { P('#f4f0e8', cx, 12, 1, 3); if (lit) { P('#ffb83a', cx, 11, 1, 1); P('#fff2b0', cx, 10, 1, 1); } }
+      }
+      if (C.has('remembrance') || C.has('veterans')) scene.windows.forEach((w) => {   // a poppy where the frames cross, nothing more
+        const x = w.x + 15;
+        P('#c8202a', x, 11, 2, 1); P('#c8202a', x - 1, 12, 4, 2); P('#c8202a', x, 14, 2, 1); P('#ff5a4a', x, 11, 1, 1); P('#1a1008', x, 13, 2, 1);
+      });
+    }
+    function groundhogIn(w, i, t) {                                         // Groundhog Day by day: one comes up out of the snow, looks about and goes down
+      if (i % 2 === 0 && scene.windows.length > 1) return;
+      const c = reduce ? 0.2 : (t * 0.045 + i * 0.37) % 1; if (c > 0.42) return;
+      const up = Math.round(5 * Math.min(1, c / 0.06, (0.42 - c) / 0.06)), x = w.x + 8 + (i % 3) * 5, top = 22 - up, look = Math.floor(c * 14) % 3 - 1;
+      const P = (col, xx, yy, ww, hh) => { const y0 = Math.max(6, yy), y1 = Math.min(22, yy + hh); if (y1 > y0) { ctx.fillStyle = col; ctx.fillRect(xx, y0, ww, y1 - y0); } };
+      P('#7a4e2a', x, top, 5, 22 - top); P('#9a6a3c', x + 1, top + 2, 3, 22 - top - 2); P('#7a4e2a', x, top - 1, 1, 1); P('#7a4e2a', x + 4, top - 1, 1, 1);
+      P('#1a1008', x + 1 + Math.max(0, look), top + 1, 1, 1); P('#1a1008', x + 3 + Math.min(0, look), top + 1, 1, 1); P('#3a2010', x + 2, top + 2, 1, 1);
+      P('#eef3fa', x - 2, 21, 9, 1);                                          // the snow it came up through
+    }
+    const FOOT = ['halloween', 'easter', 'valentine', 'thanksgiving', 'diwali', 'hanukkah', 'stpatrick', 'canadaday', 'july4', 'mothersday', 'womensday', 'earthday', 'aprilfools', 'piday'];
     function drawHolidayFoot(o, t, C) {                                     // beside the lounge's potted plant: a pumpkin, eggs, a heart balloon
       const x = o.x + o.w - 2, f = o.foot, P = (c, xx, yy, ww, hh) => { ctx.fillStyle = c; ctx.fillRect(x + xx, f + yy, ww, hh); };
-      if (C.has('halloween')) {
+      const h = FOOT.find((k) => C.has(k));                                  // one thing at a time, by this order
+      if (h === 'halloween') {
         P(PAL.line, -1, -8, 10, 8); P('#e0701e', 0, -7, 8, 7); P('#f59a3a', 1, -7, 2, 6); P('#b8521a', 4, -7, 1, 7); P('#3f6b2a', 3, -9, 2, 2);
         const fl = reduce ? 1 : 0.7 + 0.3 * Math.sin(t * 13) * Math.sin(t * 5.3), eye = 'rgb(255,' + Math.round(200 + 40 * fl) + ',90)';
         P(eye, 1, -5, 2, 1); P(eye, 5, -5, 2, 1); P(eye, 2, -3, 4, 1); P('#7a3410', 3, -3, 1, 1);
       }
-      if (C.has('easter')) {
+      if (h === 'easter') {
         P(PAL.line, -1, -5, 11, 5); P('#a8743a', 0, -4, 9, 4); P('#c8945a', 0, -4, 9, 1); P('#7a5228', 0, -1, 9, 1);
         [['#f27aa8', 1], ['#7ac8f2', 3], ['#f2d84a', 5], ['#8ae07a', 7]].forEach(([c, dx]) => { P(c, dx - 1, -7, 2, 3); P('#ffffff', dx - 1, -7, 1, 1); });
       }
-      if (C.has('valentine')) {
+      if (h === 'valentine') {
         const bob = reduce ? 0 : Math.round(Math.sin(t * 1.4)), hx = 3, hy = -22 + bob;
         P('#c8c0b8', hx + 2, hy + 5, 1, 22 - 5 - bob - 6);
         P('#e8304a', hx, hy, 2, 1); P('#e8304a', hx + 3, hy, 2, 1); P('#e8304a', hx - 1, hy + 1, 7, 2); P('#e8304a', hx, hy + 3, 5, 1); P('#e8304a', hx + 1, hy + 4, 3, 1); P('#e8304a', hx + 2, hy + 5, 1, 1);
         P('#ff9ab0', hx, hy + 1, 1, 1);
+      }
+      if (h === 'thanksgiving') {                                           // a turkey, its tail spread
+        [['#c4462a', 5], ['#e8902a', 4], ['#e8c23a', 3]].forEach(([c, r], j) => { for (let dx = -r; dx <= r; dx++) { const hh = Math.round(Math.sqrt(r * r - dx * dx)); P(c, 4 + dx, -5 - hh - j, 1, hh + 1); } });
+        P(PAL.line, 1, -6, 7, 5); P('#7a4a2a', 2, -6, 5, 4); P('#9a6a3a', 2, -6, 2, 1); P('#7a4a2a', 6, -9, 2, 3); P('#e8b83a', 8, -8, 1, 1); P('#d8282a', 7, -7, 1, 2); P('#1a1008', 6, -9, 1, 1);
+        P('#c8902a', 3, -2, 1, 2); P('#c8902a', 5, -2, 1, 2);
+      }
+      if (h === 'diwali') {                                                 // a rangoli on the floor
+        [[4, 0, '#e8306a'], [3, 1, '#ff9a1e'], [5, 1, '#ff9a1e'], [2, 2, '#ffd23a'], [4, 2, '#3ab0e8'], [6, 2, '#ffd23a'], [3, 3, '#ff9a1e'], [5, 3, '#ff9a1e'], [4, 4, '#e8306a'],
+          [1, 2, '#e8306a'], [7, 2, '#e8306a'], [4, 1, '#ffffff'], [4, 3, '#ffffff']].forEach(([dx, dy, c]) => P(c, dx, dy - 3, 1, 1));
+      }
+      if (h === 'hanukkah') {                                               // a dreidel
+        P(PAL.line, 1, -7, 7, 6); P('#3a6ad8', 2, -6, 5, 4); P('#6a9aff', 2, -6, 1, 3); P('#3a6ad8', 3, -2, 3, 1); P('#3a6ad8', 4, -1, 1, 1); P('#c8c0b8', 4, -9, 1, 3); P('#f4f0e8', 4, -5, 1, 2);
+      }
+      if (h === 'stpatrick') {                                              // a pot of gold
+        P(PAL.line, 0, -6, 9, 6); P('#2a2a2e', 1, -5, 7, 5); P('#4a4a52', 1, -5, 7, 1); P('#ffd23a', 1, -7, 7, 2); P('#fff08a', 2, -7, 1, 1); P('#fff08a', 5, -8, 1, 1); P('#c8962a', 3, -6, 4, 1);
+      }
+      if (h === 'canadaday' || h === 'july4') {                             // a little flag on its stick
+        P('#c8c0b8', 1, -16, 1, 16); const fx = 2, fy = -16;
+        if (h === 'canadaday') { P('#d8282a', fx, fy, 2, 5); P('#f4f0e8', fx + 2, fy, 5, 5); P('#d8282a', fx + 7, fy, 2, 5); P('#d8282a', fx + 4, fy + 1, 1, 3); P('#d8282a', fx + 3, fy + 2, 3, 1); }
+        else { for (let r = 0; r < 6; r++) P(r % 2 ? '#f4f0e8' : '#d8282a', fx, fy + r, 9, 1); P('#2a4a9a', fx, fy, 4, 3); P('#ffffff', fx + 1, fy + 1, 1, 1); P('#ffffff', fx + 3, fy, 1, 1); P('#ffffff', fx + 3, fy + 2, 1, 1); }
+      }
+      if (h === 'mothersday' || h === 'womensday') {                        // flowers in a vase: tulips; or mimosa
+        P(PAL.line, 1, -6, 7, 6); P(h === 'mothersday' ? '#4a7fd0' : '#c8d8e0', 2, -5, 5, 5); P('#ffffff66', 2, -5, 1, 4);
+        P('#4a8a3a', 3, -10, 1, 4); P('#4a8a3a', 5, -11, 1, 5); P('#4a8a3a', 4, -9, 1, 3);
+        if (h === 'mothersday') [[2, -12, '#e8304a'], [5, -13, '#ff8fb8'], [3, -11, '#ff8fb8'], [6, -11, '#e8304a']].forEach(([dx, dy, c]) => P(c, dx, dy, 2, 2));
+        else [[2, -12], [4, -13], [6, -12], [3, -10], [5, -11], [7, -10], [1, -10]].forEach(([dx, dy], j) => P(j % 2 ? '#ffd83a' : '#fff08a', dx, dy, 1, 1));
+      }
+      if (h === 'earthday') {                                               // a globe on its stand
+        P('#7a5228', 1, -1, 7, 1); P('#7a5228', 4, -3, 1, 2);
+        [[2, 3], [1, 5], [0, 7], [0, 7], [0, 7], [1, 5], [2, 3]].forEach(([dx, ww], r) => P('#3a7ad8', dx + 1, -10 + r, ww, 1));
+        [[2, -9, 2], [1, -7, 3], [5, -6, 2], [3, -5, 2]].forEach(([dx, dy, ww]) => P('#5aa84a', dx, dy, ww, 1)); P('#9ad0ff', 3, -10, 1, 1);
+      }
+      if (h === 'aprilfools') {                                             // a rubber duck
+        P(PAL.line, -1, -5, 9, 5); P('#f2c230', 0, -4, 7, 3); P('#c8962a', 0, -2, 7, 1); P('#fff08a', 1, -4, 3, 1); P('#f2c230', 6, -5, 1, 1);
+        P(PAL.line, 0, -8, 5, 4); P('#f2c230', 1, -7, 3, 3); P('#ff8a1e', -1, -6, 2, 1); P('#1a1008', 2, -7, 1, 1);
+      }
+      if (h === 'piday') {                                                  // a pie
+        P(PAL.line, -1, -4, 11, 4); P('#a8743a', 0, -3, 9, 3); P('#e8b86a', 0, -4, 9, 1); P('#c8843a', 1, -3, 7, 1);
+        for (let k = 1; k < 9; k += 2) P('#f0d08a', k, -4, 1, 1);
       }
     }
     function treeLights(o) {                                                   // where the tree's lights hang, in art pixels
@@ -2177,14 +2381,16 @@
     function drawWindows(L, t, h) {
       const C = cal(), key = Math.round(h * 12) + ':' + scene.ver + ':' + C.season + C.hol.join(',') + ':' + TS.id;
       if (key !== panoKey) { pano = TH.pano ? TH.pano(L, h) : buildPano(L, h); if (TH.grade && !TH.pano) pano = gradeImg(pano, TH.grade); panoKey = key; }
-      const fw = C.has('newyear') && L.dark > 0.45, bats = C.has('halloween') && L.dark > 0.35, fly = C.season === 'summer' && L.dark < 0.3 && !TH.rain;
+      const fw = (C.has('newyear') || C.has('canadaday') || C.has('july4')) && L.dark > 0.45, bats = C.has('halloween') && L.dark > 0.35, fly = C.season === 'summer' && L.dark < 0.3 && !TH.rain;
+      const fwCols = C.has('newyear') ? null : FIREWORKS[C.has('canadaday') ? 'canadaday' : 'july4'], hog = C.has('groundhog') && L.dark < 0.5;
       scene.windows.forEach((w, i) => {
         ctx.drawImage(pano, w.x + 3, 0, 26, 16, w.x + 3, 6, 26, 16);
         if (i === scene.pigeonWin && L.dark < 0.5 && imgs.A_PIGEON) {                // a pigeon on the outer sill, now and then
           const cyc = t % 140;
           if (cyc > 25 && cyc < 75) { const k = Math.floor(t * 5) % 14, f = k < 6 ? k : 0; ctx.drawImage(imgs.A_PIGEON, f * 16, 0, 16, 16, w.x + (cyc < 50 ? 4 : 12), 6, 16, 16); }
         }
-        if (fw) fireworksIn(w, i, t);
+        if (fw) fireworksIn(w, i, t, fwCols);
+        if (hog) groundhogIn(w, i, t);
         if (C.fall === 'snow') snowIn(w, i, t); else if (C.fall) fallIn(w, i, t, C.fall);   // in neon the rain turns to snow in winter
         if (fly) butterflyIn(w, i, t);
         if (bats) batIn(w, i, t);
@@ -2193,6 +2399,7 @@
         ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(w.x + 5, 8, 1, 3); ctx.fillRect(w.x + 6, 7, 1, 1); ctx.fillRect(w.x + 19, 15, 1, 2);
       });
       drawDecor(t, C);
+      drawSills(t, C, L);
     }
     function drawSun(L, h) {                                                    // daylight falls through the windows onto the floor
       if (L.dark > 0.5) return;
@@ -2221,10 +2428,14 @@
 
     function holidayGlows(glow, k, kl, t) {                                 // the light of the holiday's string, the pumpkin's candle, the fireworks
       const C = cal(), h = HOL_STRING.find((q) => C.has(q));
-      if (h && h !== 'xmas') { const col = { lunar: '255,90,60', valentine: '255,110,170', easter: '255,236,200', halloween: '255,150,40', progday: '90,240,140' }[h];
-        scene.windows.forEach((w) => glow(w.x + 16, 4, 20, col, (h === 'lunar' ? 0.38 : 0.24) * k)); }
+      if (h && h !== 'xmas') { const col = { lunar: '255,90,60', valentine: '255,110,170', easter: '255,236,200', halloween: '255,150,40', progday: '90,240,140',
+          diwali: '255,170,60', hanukkah: '120,170,255', stpatrick: '90,220,110', mothersday: '255,140,190', fathersday: '150,180,255', canadaday: '255,110,100',
+          july4: '200,200,255', thanksgiving: '255,160,70', piday: '255,236,200', womensday: '255,220,90', aprilfools: '255,200,90', earthday: '120,220,140' }[h];
+        scene.windows.forEach((w) => glow(w.x + 16, 4, 20, col, (h === 'lunar' || h === 'diwali' ? 0.38 : 0.24) * k)); }
+      if (C.has('diwali') && k > 0.3) scene.windows.forEach((w) => glow(w.x + 16, 21, 22, '255,170,70', 0.42 * k));   // the lamps on the sills
+      if (C.has('hanukkah') && k > 0.3 && hanukkahLit(C, { dark: k })) { const w = menorahWin(); glow(w.x + 16, 14, 16, '255,200,120', 0.5 * k); }
       if (C.has('halloween') && scene.xtree) { const o = scene.xtree; glow(o.x + o.w + 2, o.foot - 4, 18, '255,160,60', (0.5 + 0.15 * Math.sin(t * 13)) * kl); }
-      if (C.has('newyear') && k > 0.45) scene.windows.forEach((w, i) => { const c = ((t + rnd(i, 81) * 2.6) % 2.6) / 2.6; if (c > 0.07 && c < 0.4) glow(w.x + 16, 12, 22, '255,220,180', 0.3 * k * (1 - c / 0.4)); });
+      if ((C.has('newyear') || C.has('canadaday') || C.has('july4')) && k > 0.45) scene.windows.forEach((w, i) => { const c = ((t + rnd(i, 81) * 2.6) % 2.6) / 2.6; if (c > 0.07 && c < 0.4) glow(w.x + 16, 12, 22, '255,220,180', 0.3 * k * (1 - c / 0.4)); });
     }
     let lightCv = null, lc = null;
     function drawLight(L, t, owners) {
@@ -2274,32 +2485,48 @@
     // Neon: the people again over the night's light and the signs' glow, opaque and at their own colours, with a rim of
     // light one pixel wide around what shows of them. What stands in front of a person (a desk, a chair) still hides them:
     // the pass draws everything in its order, people over and the rest rubbing out, at the art's own pixels.
-    let topPass = false, plCv = null, plCtx = null, rawCv = null, rawCtx = null, rimCv = null, rimCtx = null, glowCv = null, glowCtx = null;
+    // Only the box around the people is worked on, and the items before the first person in the order, which cannot hide
+    // anyone, are left out: the same pixels as before, to the last one. The rim and the people go to the screen as two
+    // pictures (put together first, a few pixels came out one level off).
+    let topPass = false, plCv = null, plCtx = null, rawCv = null, rawCtx = null, rimCv = null, rimCtx = null, glowCv = null, glowCtx = null, topBox = null;
     function peopleOnTop(items) {
       const w = scene.w, h = scene.h;
       if (!plCv || plCv.width !== w || plCv.height !== h) {
         plCv = cv(w, h); plCtx = plCv.getContext('2d'); rawCv = cv(w, h); rawCtx = rawCv.getContext('2d');
-        rimCv = cv(w, h); rimCtx = rimCv.getContext('2d'); glowCv = cv(w, h); glowCtx = glowCv.getContext('2d');
+        rimCv = cv(w, h); rimCtx = rimCv.getContext('2d'); glowCv = cv(w, h); glowCtx = glowCv.getContext('2d'); topBox = null;
       }
-      const keep = ctx;
-      [plCtx, rawCtx, rimCtx, glowCtx].forEach((c) => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false; c.clearRect(0, 0, w, h); });
+      let x0 = w, y0 = h, x1 = 0, y1 = 0, first = -1;
+      items.forEach((it, i) => {
+        if (!it.person) return;
+        if (first < 0) first = i;
+        x0 = Math.min(x0, it.at.x - FW - 6); x1 = Math.max(x1, it.at.x + FW + 6); y0 = Math.min(y0, it.at.y - FH - 20); y1 = Math.max(y1, it.at.y + 20);
+      });
+      let box = null;
+      if (first >= 0) { const bx = Math.max(0, Math.floor(x0)), by = Math.max(0, Math.floor(y0)); box = [bx, by, Math.min(w, Math.ceil(x1)) - bx, Math.min(h, Math.ceil(y1)) - by]; if (box[2] <= 0 || box[3] <= 0) box = null; }
+      let clear = box || topBox;                                             // what the last frame drew, and what this one will
+      if (box && topBox) { const cx = Math.min(box[0], topBox[0]), cy = Math.min(box[1], topBox[1]); clear = [cx, cy, Math.max(box[0] + box[2], topBox[0] + topBox[2]) - cx, Math.max(box[1] + box[3], topBox[1] + topBox[3]) - cy]; }
+      [plCtx, rawCtx, rimCtx, glowCtx].forEach((c) => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false; if (clear) c.clearRect(clear[0], clear[1], clear[2], clear[3]); });
+      topBox = box;
+      if (!box) return;
+      const [bx, by, bw, bh] = box, keep = ctx;
       topPass = true;
       try {
         ctx = plCtx;                                                       // what shows of each person
-        items.forEach((it) => { plCtx.globalCompositeOperation = it.person ? 'source-over' : 'destination-out'; it.f(); });
-        plCtx.globalCompositeOperation = 'source-over';
+        plCtx.save(); plCtx.beginPath(); plCtx.rect(bx, by, bw, bh); plCtx.clip();
+        for (let i = first; i < items.length; i++) { const it = items[i]; plCtx.globalCompositeOperation = it.person ? 'source-over' : 'destination-out'; it.f(); }
+        plCtx.restore(); plCtx.globalCompositeOperation = 'source-over';
         ctx = rawCtx;                                                      // and the whole of them, hidden parts too
         items.forEach((it) => { if (it.person) it.f(); });
       } finally { ctx = keep; topPass = false; }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rimCtx.drawImage(plCv, dx, dy);
-      rimCtx.globalCompositeOperation = 'source-in'; rimCtx.fillStyle = TH.rim || '#6fe8ff'; rimCtx.fillRect(0, 0, w, h);
-      rimCtx.globalCompositeOperation = 'destination-out'; rimCtx.drawImage(rawCv, 0, 0);   // never over a person, nor along a desk that cuts one
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rimCtx.drawImage(plCv, bx, by, bw, bh, bx + dx, by + dy, bw, bh);
+      rimCtx.globalCompositeOperation = 'source-in'; rimCtx.fillStyle = TH.rim || '#6fe8ff'; rimCtx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+      rimCtx.globalCompositeOperation = 'destination-out'; rimCtx.drawImage(rawCv, bx, by, bw, bh, bx, by, bw, bh);   // never over a person, nor along a desk that cuts one
       rimCtx.globalCompositeOperation = 'source-over';
-      glowCtx.filter = 'blur(1.5px)'; glowCtx.drawImage(rimCv, 0, 0); glowCtx.filter = 'none';
-      glowCtx.globalCompositeOperation = 'destination-out'; glowCtx.drawImage(rawCv, 0, 0); glowCtx.globalCompositeOperation = 'source-over';
+      glowCtx.filter = 'blur(1.5px)'; glowCtx.drawImage(rimCv, bx, by, bw, bh, bx, by, bw, bh); glowCtx.filter = 'none';
+      glowCtx.globalCompositeOperation = 'destination-out'; glowCtx.drawImage(rawCv, bx, by, bw, bh, bx, by, bw, bh); glowCtx.globalCompositeOperation = 'source-over';
       ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.7; ctx.drawImage(glowCv, 0, 0);
-      ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(rimCv, 0, 0); ctx.drawImage(plCv, 0, 0);
+      ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.7; ctx.drawImage(glowCv, bx, by, bw, bh, bx, by, bw, bh);
+      ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(rimCv, bx, by, bw, bh, bx, by, bw, bh); ctx.drawImage(plCv, bx, by, bw, bh, bx, by, bw, bh);
       ctx.restore();
     }
     function shadow(x, y, w) { ctx.fillStyle = PAL.shadow; ctx.fillRect(Math.round(x - w / 2 + 1), Math.round(y - 2), w - 2, 1); ctx.fillRect(Math.round(x - w / 2), Math.round(y - 1), w, 2); ctx.fillRect(Math.round(x - w / 2 + 1), Math.round(y + 1), w - 2, 1); }
@@ -3191,7 +3418,7 @@
       const items = [];
       const owners = {};
       people.forEach((p) => { if (p.seat && !p.leaving) owners[p.zone + ':' + p.slot] = p; });
-      const C = cal(), xm = C.has('xmas'), foot = C.has('halloween') || C.has('easter') || C.has('valentine');
+      const C = cal(), xm = C.has('xmas'), foot = FOOT.some((k) => C.has(k));
       scene.objs.forEach((o) => items.push({ y: o.foot, f: () => { if (xm && o === scene.xtree) drawTree(o, t); else drawObj(o, t); if (foot && o === scene.xtree) drawHolidayFoot(o, t, C); } }));
       scene.desks.forEach((d) => {
         const s0 = d.seats[0], s1 = d.seats[1], o1 = owners[d.zone + ':' + s1.slot];
@@ -3208,8 +3435,8 @@
           g.addColorStop(0, 'rgba(255,190,90,' + (a * 2) + ')'); g.addColorStop(1, 'rgba(255,190,90,0)');
           ctx.fillStyle = g; ctx.fillRect(p.x - 36, p.y - 50, 72, 72); } });
       });
-      people.forEach((p) => { if (p.seat || p.leaving) items.push({ y: p.y + 0.5, person: true, f: () => drawChar(p, t) }); });
-      bots.forEach((b) => items.push({ y: b.y + 0.4, person: true, f: () => drawBot(b, t) }));
+      people.forEach((p) => { if (p.seat || p.leaving) items.push({ y: p.y + 0.5, person: true, at: p, f: () => drawChar(p, t) }); });
+      bots.forEach((b) => items.push({ y: b.y + 0.4, person: true, at: b, f: () => drawBot(b, t) }));
       if (scene.cat) items.push({ y: scene.cat.y, f: () => drawCat(scene.cat, t) });
       scene.lamps.forEach((l, i) => { if (l.kind === 'floor') items.push({ y: l.foot, f: () => (TH.floorLamp ? TH.floorLamp(l, i) : drawFloorLamp(l)) }); });
       if (TH.items) TH.items(items, t);
@@ -3286,7 +3513,7 @@
       else if (e.key === '+' || e.key === '=' || e.key === 'PageUp') me.zoomBy(1);
       else if (e.key === '-' || e.key === '_' || e.key === 'PageDown') me.zoomBy(-1);
       else if (e.key === 'i' || e.key === 'I' || e.key === 'ш' || e.key === 'Ш') me.wireToggle();
-      else if ((e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е') && !e.officeTheme) { e.officeTheme = true; me.themeNext(); }
+      else if ((e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е') && !e.officeTheme) { e.officeTheme = true; if (e.shiftKey) me.travelToggle(); else me.themeNext(); }
     });
     canvas.addEventListener('wheel', (e) => {                               // the wheel zooms at the pointer: the spot under it stays under it
       if (!camOn() || !scene) return;
@@ -3502,7 +3729,7 @@
     me.lookPrint = (id) => { const p = people.get(id); if (!p || !castCtx) return null; const d = castCtx.getImageData(0, p.look * 96, 400, 96).data; let h = 2166136261; for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };   // tests: one number per look
     me.lookColours = (id, x, y, w, hh) => { const p = people.get(id); const d = castCtx.getImageData(x, p.look * 96 + y, w, hh).data, c = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3]) c.add(((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).padStart(6, '0')); return [...c].sort(); };
     me.doneOf = (id) => { const p = people.get(id); return !!(p && doneShown(p)); };
-    me.calendar = () => { const C = cal(); return { season: C.season, hol: C.hol.slice(), snow: C.snow, fall: C.fall, dayK: C.dayK, sky: (h) => skyHour(h) }; };   // tests
+    me.calendar = () => { const C = cal(); return { season: C.season, hol: C.hol.slice(), snow: C.snow, fall: C.fall, dayK: C.dayK, reg: C.reg.slice(), han: C.han, lit: (dark) => hanukkahLit(C, { dark }), sky: (h) => skyHour(h) }; };   // tests
     me.xmas = () => ({ on: xmas(), tree: scene && scene.xtree ? { x: scene.xtree.x, foot: scene.xtree.foot, w: scene.xtree.w } : null, windows: scene ? scene.windows.length : 0 });   // tests
     me.advance = (sec) => { for (let i = 0, n = Math.round(sec * 20); i < n; i++) step(0.05, performance.now()); };   // tests: run the people ahead
     me.frameAt = (t) => { if (!scene) return false; draw(t, t * 1000); return true; };   // tests: one frame at a given time, errors come out
@@ -3520,8 +3747,9 @@
     tourMs: null,            // how long the camera stays at one place (default 20 s)
     LIVE, ZONE_TITLES,
     themes: THEME_KEYS.slice(), eras: ERAS.slice(),
-    theme: () => TS.mode, themeNow: () => TS.id, era: eraNow, themeJump: () => (TS.jump ? Object.assign({}, TS.jump) : null),
+    theme: () => TS.mode, themeNow: () => TS.id, era: eraNow, travel: () => TS.auto, themeJump: () => (TS.jump ? Object.assign({}, TS.jump) : null),
     setTheme: (id, keep) => { if (!themeId(id)) return false; setThemeMode(id, { by: keep ? 'key' : 'url', jump: false }); return true; },
+    setTravel: (on, keep) => { setTravel(!!on, { by: keep ? 'key' : 'url', jump: false }); return TS.auto; },
     themeTick, themeClock: null,   // tests: a clock for the time travel and the jump
     create: (canvas, opts) => new Office(canvas, opts),
   };
