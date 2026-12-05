@@ -60,12 +60,15 @@ const base = 'http://127.0.0.1:' + server.address().port;
 
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const port = 9800 + Math.floor(Math.random() * 150), prof = mkdtempSync(join(tmpdir(), 'office-test-'));
-const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--window-size=1280,720', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, '--window-size=1280,720', '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chromeSaid = '';                           // the tail of Chrome's own stderr, printed only if it never opens a page
+proc.stderr.on('data', (c) => { chromeSaid = (chromeSaid + c).slice(-3000); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, failed = 0;
 try {
   let page = null;
-  for (let i = 0; i < 75 && !page; i++) { try { page = (await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ } if (!page) await sleep(200); }
+  for (let i = 0; i < 150 && !page; i++) { try { page = (await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ } if (!page) await sleep(200); }
+  if (!page) throw new Error('Chrome opened no page target in 30 s (exit code ' + proc.exitCode + ', signal ' + proc.signalCode + '); its stderr:\n' + chromeSaid);
   ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0; const pend = new Map();
