@@ -41,6 +41,7 @@ jobs:
         run: |
           python3 tests/test_hook.py
           python3 tests/test_service.py
+          python3 tests/test_names_local.py
           python3 tests/test_tts.py
 
       - name: Page, in headless Chrome
@@ -61,6 +62,9 @@ jobs:
 
       - name: Every CLI's events through the real hook, every datagram printed
         run: python3 tools/wire_check.py --show
+
+      - name: The optional names layer, its one request printed
+        run: python3 tools/wire_check.py --names --show
 
   quickstart:
     name: Quick start on a clean machine

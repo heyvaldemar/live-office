@@ -5,6 +5,7 @@ datagram each one becomes.
   python3 tools/wire_check.py            # a table: event, bytes in on stdin, bytes out on the wire, the hook's time
   python3 tools/wire_check.py --show     # and every datagram as it was received
   python3 tools/wire_check.py --cli gemini   # one CLI only: claude, codex, gemini, qwen, crush, copilot, factory, auggie
+  python3 tools/wire_check.py --names --show # the optional names layer instead: the one request tools/names_local.py makes
 
 Every CLI the hook serves gets its own events, shaped as that CLI documents its hook input (its own event and tool names,
 conversation_id for Auggie), and each datagram is checked for the event, kind and wait it must carry.
@@ -13,9 +14,15 @@ Nothing here talks to a service or to anything outside this machine: the hook ru
 (made-up host label and secret) that point it at a UDP socket this script opens on 127.0.0.1. The events carry planted
 secrets (a token in a Bash command, a password in a file being written, a prompt, private paths); the script fails if
 any of them, or any word of the tool input, comes back in a datagram.
+
+With --names it checks the optional names layer the same way: the real tools/names_local.py reads a throwaway Claude
+Code folder (made-up transcripts and task lists with the same planted secrets) and sends to an HTTP server this script
+opens on 127.0.0.1. It fails unless exactly one request comes, to /api/names/fresh, carrying titles and task steps and
+nothing else: no prompt, command, path, file content, task description or working folder.
 """
 import argparse
 import hashlib
+import http.server
 import json
 import os
 import shutil
@@ -24,10 +31,12 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOK = os.path.join(HERE, "..", "hook", "live_office_hook.py")
+NAMES = os.path.join(HERE, "names_local.py")
 SECRET = "0123456789abcdef0123456789abcdef"            # made up, for this check only
 FAKE_TOKEN = "gh" + "p_PLANTED" + "0" * 30            # token-shaped and made up here, so no file holds one
 PLANTED = [FAKE_TOKEN, "hunter2-PLANTED-password", "PLANTED prompt about the merger",
@@ -128,6 +137,112 @@ def cli_events():
     return out
 
 
+def names_fixture(root):
+    """A made-up Claude Code folder: two titled sessions (one with a task list) and one without a title, every planted
+    secret in a prompt, a command, a tool's output, a task's description and the working folder. Returns the body the
+    names tool must send for it."""
+    a, b, c = "7f3c2a10-4b6e-4d2a-9c1e-2b5d8e0f1a37", "c41e9b72-8d05-4f6a-b3e7-90a1d2c4e5f6", "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a"
+    cwd = "/Users/someone/clients/acme-PLANTED"
+    lines = {
+        a: [{"type": "user", "cwd": cwd, "sessionId": a, "message": {"role": "user", "content": "PLANTED prompt about the merger"}},
+            {"type": "assistant", "cwd": cwd, "sessionId": a, "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "name": "Bash", "input": {"command": "curl -H 'Authorization: token %s' https://acme-PLANTED.internal" % FAKE_TOKEN}}]}},
+            {"type": "ai-title", "aiTitle": "Fix the flaky login test", "sessionId": a},
+            {"type": "user", "cwd": cwd, "sessionId": a, "toolUseResult": {"stdout": "API_PASSWORD = 'hunter2-PLANTED-password'"},
+             "message": {"role": "user", "content": [{"type": "tool_result", "content": "PLANTED-file-name.py"}]}},
+            {"type": "custom-title", "customTitle": "Login form: the flaky test", "sessionId": a},
+            {"type": "last-prompt", "lastPrompt": "PLANTED prompt about the merger", "sessionId": a}],
+        b: [{"type": "user", "cwd": "/Users/someone/notes", "sessionId": b, "message": {"role": "user", "content": "PLANTED prompt about the merger"}},
+            {"type": "ai-title", "aiTitle": "Draft the release notes", "sessionId": b}],
+        c: [{"type": "user", "cwd": cwd, "sessionId": c, "message": {"role": "user", "content": "PLANTED prompt about the merger"}}],
+    }
+    for sid, rows in lines.items():
+        d = os.path.join(root, "projects", "-Users-someone-clients-acme-PLANTED")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, sid + ".jsonl"), "w") as f:
+            f.write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+    tasks = os.path.join(root, "tasks", a)
+    os.makedirs(tasks)
+    for n, subject, status in (("1", "Reproduce the flake", "completed"), ("2", "Fix the wait in the test", "in_progress"),
+                               ("3", "Run the suite twice", "pending")):
+        with open(os.path.join(tasks, n + ".json"), "w") as f:
+            json.dump({"id": n, "subject": subject, "description": "PLANTED prompt about the merger, see " + cwd,
+                       "activeForm": "PLANTED-file-name.py", "status": status, "blocks": [], "blockedBy": []}, f)
+    with open(os.path.join(tasks, ".highwatermark"), "w") as f:
+        f.write("3")
+    key = lambda sid: hashlib.sha256(sid.encode()).hexdigest()[:16]
+    return {key(a): {"name": "Login form: the flaky test", "doing": "Fix the wait in the test", "next": "Run the suite twice"},
+            key(b): {"name": "Draft the release notes"}}
+
+
+def names_check(show):
+    """The names layer's one request, from the real tool on made-up files, caught on 127.0.0.1."""
+    got = []
+
+    class Catch(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            got.append((self.path, self.headers.get("Authorization", ""), self.rfile.read(n), dict(self.headers)))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"names": 2}')
+
+        def log_message(self, *args):
+            pass
+
+    tmp = tempfile.mkdtemp(prefix="wire-check-names-")
+    srv = http.server.HTTPServer(("127.0.0.1", 0), Catch)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    token = "names-token-MADE-UP-0123456789"
+    try:
+        claude = os.path.join(tmp, ".claude")
+        want = names_fixture(claude)
+        conf = os.path.join(tmp, "names.conf")
+        with open(conf, "w") as f:
+            f.write("url=http://127.0.0.1:%d\ntoken=%s\nhost=laptop\n" % (srv.server_address[1], token))
+        os.chmod(conf, 0o600)
+        env = {"HOME": tmp, "TMPDIR": tmp, "PATH": os.environ.get("PATH", "")}
+        r = subprocess.run([sys.executable, "-I", NAMES, "--conf", conf, "--config-dir", claude, "--state", os.path.join(tmp, "state.json")],
+                           capture_output=True, text=True, env=env, cwd=tmp, timeout=30)
+        bad = []
+        if r.returncode != 0 or len(got) != 1:
+            bad.append("the tool said %r and made %d requests" % (r.stdout.strip(), len(got)))
+        else:
+            path, auth, body, headers = got[0]
+            text = body.decode("utf-8")
+            sent = json.loads(text)
+            if path != "/api/names/fresh?from=laptop":
+                bad.append("sent to " + path)
+            if auth != "Bearer " + token:
+                bad.append("not the names token")
+            if sent != want:
+                bad.append("the body is not the titles and steps it should be: " + text)
+            everything = text + path + json.dumps(headers)
+            leaked = [p for p in PLANTED if p in everything] + (["PLANTED"] if "PLANTED" in everything else []) + \
+                     [w for w in ("/Users", "cwd", "prompt", "description", "activeForm", "curl", "hunter2") if w in text]
+            if leaked:
+                bad.append("planted: " + ", ".join(leaked))
+            if any(t in r.stdout for t in ("Login form", "release notes", token)):
+                bad.append("the tool's own line names a title or the token")
+            print("names: POST %s, Bearer <the names token>, %d bytes, from %d transcripts (one without a title)"
+                  % ("http://127.0.0.1:%d%s" % (srv.server_address[1], path), len(body), 3))
+            print("the tool's own line: " + r.stdout.strip())
+            if show:
+                print(json.dumps(sent, indent=1, ensure_ascii=False))
+        if bad:
+            print("FAILED: " + "; ".join(bad), file=sys.stderr)
+            return 1
+        print("%d sessions named, the task in progress and the next one; nothing planted came back: no prompt, command,"
+              " path, file content, task description or working folder" % len(want))
+        print("the hook's datagram is not touched: names go by this request of their own, only where names.conf is in place")
+        return 0
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 CLAUDE_WANT = [("SessionStart", None, None), ("UserPromptSubmit", None, None), ("PreToolUse", "run", None), ("PreToolUse", "edit", None),
                ("PostToolUse", "edit", None), ("PreToolUse", "web", None), ("Notification", None, "permission"), ("SubagentStart", None, None),
                ("Stop", None, None), ("SessionEnd", None, None)]
@@ -138,7 +253,10 @@ def main():
     ap.add_argument("--show", action="store_true", help="print each datagram as received")
     ap.add_argument("--runs", type=int, default=7, help="runs per event for the timing (median)")
     ap.add_argument("--cli", default="all", help="claude, codex, gemini, qwen, crush, copilot, factory, auggie, or all (default)")
+    ap.add_argument("--names", action="store_true", help="check the optional names layer (tools/names_local.py) instead")
     a = ap.parse_args()
+    if a.names:
+        return names_check(a.show)
     sets = [("claude", [(lb, ev, w) for (lb, ev), w in zip(events(), CLAUDE_WANT)])] + list(cli_events().items())
     if a.cli != "all":
         sets = [s for s in sets if s[0] == a.cli]

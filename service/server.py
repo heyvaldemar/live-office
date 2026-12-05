@@ -10,10 +10,13 @@
         GET /api/stream    server-sent events: a snapshot on every change
         GET /api/stats     anonymous daily counts (data_dir/stats/YYYY-MM-DD.json, 60 days), behind the same door
         POST /api/names    names of portfolio sessions from the map (Bearer names_token); replaces the map's list
-        POST /api/names/fresh  session titles from the Mac within a minute (tools/fresh_names.py, the same token): a layer
-                           of its own under the map's names, so a new session has a name before the next map round;
-                           with it, what a session does now and next (`doing`, `next`, from its task list), kept in
-                           memory only, shown only on a portfolio row, gone 20 minutes after the Mac last said it
+        POST /api/names/fresh[?from=LABEL]  session titles from a machine within a minute (tools/names_local.py, the same
+                           token): a layer of its own per machine (?from= its label; none is one layer of its own) under
+                           the map's names, so a new session has a name before the next map round, and one machine's
+                           post never wipes another's; with it, what a session does now and next (`doing`, `next`, from
+                           its task list), kept in memory only, shown only on a row outside the personal room, gone 20
+                           minutes after the machine last said it. With "rooms_by_folder" a session named this way keeps
+                           its folder's room
         GET /api/tts/voices  the neural voices of the speech server next door (tts/server.py), [] without one
         POST /api/tts      {"voice", "text", "speed"}: a short phrase made into a clip (cached), answers {"clip"}
         GET /api/tts/<clip>.wav  that clip; all three behind the page's door
@@ -138,6 +141,17 @@ def sha16(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+FRESH_SOURCES = 32                              # machines that may keep a fresh names layer at once
+
+
+def fresh_layers(data):
+    """The fresh names cache as {source: {sid: name}}: the file is {"v": 2, "by": {...}}; the one-layer file written
+    before 1.4.0 ({sid: name}) is the layer of the source without a label."""
+    if isinstance(data, dict) and data.get("v") == 2 and isinstance(data.get("by"), dict):
+        return {k: v for k, v in data["by"].items() if isinstance(k, str) and isinstance(v, dict)}
+    return {"": data} if isinstance(data, dict) and data else {}
+
+
 class Session:
     __slots__ = ("sid", "host", "proj", "first", "last", "state", "kind", "wait", "in_tool", "tool_end", "helpers", "ended",
                  "state_since")
@@ -157,8 +171,8 @@ class Office:
         self.host_secrets = {k: v.encode() for k, v in (cfg.get("host_secrets") or {}).items() if len(v) >= 16}
         self.sessions = {}
         self.names = {}
-        self.fresh = {}                         # sid -> {"name", "name_en"}: titles from the Mac, under the map's names
-        self.steps = {}                         # sid -> {"doing", "next", "at"}: what a Mac session does, memory only, never written
+        self.fresh = {}                         # source -> {sid -> {"name", "name_en"}}: titles from a machine, under the map's names
+        self.steps = {}                         # source -> {sid -> {"doing", "next", "at"}}: what a session does, memory only, never written
         self.hosts_seen = {}                    # host label -> last event time (ms)
         self.open_by_host = {}                  # host label -> {sid: last event (ms)} of sessions started and not ended
         self.host_stats = {}                    # host label -> counters of datagrams that passed the signature check (for the log line)
@@ -199,7 +213,7 @@ class Office:
         self.fresh_file = os.path.join(cfg["data_dir"], "names-fresh.json") if cfg.get("data_dir") else None
         if self.fresh_file and os.path.exists(self.fresh_file):
             try:
-                self.fresh = json.load(open(self.fresh_file, encoding="utf-8"))
+                self.fresh = fresh_layers(json.load(open(self.fresh_file, encoding="utf-8")))
             except Exception:
                 self.fresh = {}
 
@@ -370,11 +384,15 @@ class Office:
     # ------------------------------------------------------------ names from the map, and fresh titles from the Mac
     FIELDS = ("name", "goal", "now", "needs_him", "state", "name_en", "now_en", "needs_him_en", "updated")
 
-    def set_names(self, body, fresh=False):
-        """The map's list (fresh=False) replaces the map's names; the Mac's titles (fresh=True) replace the fresh layer only.
-        A name from the map always wins; a fresh one carries a name and nothing else, in the personal room."""
+    def set_names(self, body, fresh=False, source=""):
+        """The map's list (fresh=False) replaces the map's names; a machine's titles (fresh=True) replace that machine's
+        fresh layer only (source: its label, "" without one), and an empty list removes the layer. A name from the map
+        always wins; a fresh one carries a name and nothing else, in the personal room or, with "rooms_by_folder", in
+        its folder's room."""
         data = json.loads(body.decode("utf-8"))
         assert isinstance(data, dict) and len(data) <= 500
+        if fresh and data and source not in self.fresh and len(self.fresh) >= FRESH_SOURCES:
+            raise ValueError("too many sources")
         clean, steps, at = {}, {}, now_ms()
         for k, v in data.items():
             if not re.fullmatch(r"[0-9a-f]{16}", k) or not isinstance(v, dict):
@@ -388,13 +406,17 @@ class Office:
                 clean[k] = {f: str(v.get(f) or "")[:200] for f in self.FIELDS}
         path = self.fresh_file if fresh else self.names_file
         if fresh:
-            self.fresh, self.steps = clean, steps
+            for layers, new in ((self.fresh, clean), (self.steps, steps)):
+                if new:
+                    layers[source] = new
+                else:
+                    layers.pop(source, None)
         else:
             self.names = clean
         if path:
             tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(clean, f, ensure_ascii=False)
+                json.dump({"v": 2, "by": self.fresh} if fresh else clean, f, ensure_ascii=False)
             os.replace(tmp, path)
         self.changed()
         return len(clean)
@@ -403,9 +425,17 @@ class Office:
         nm = self.names.get(sid)
         if nm:
             return nm
-        fr = self.fresh.get(sid)
-        if fr and fr.get("name"):
-            return {"name": fr["name"], "name_en": fr.get("name_en", ""), "goal": "personal", "now": "", "needs_him": "", "state": "", "updated": ""}
+        for layer in self.fresh.values():
+            fr = layer.get(sid)
+            if fr and fr.get("name"):
+                return {"name": fr["name"], "name_en": fr.get("name_en", ""), "goal": "personal", "now": "", "needs_him": "", "state": "",
+                        "updated": "", "fresh": True}
+        return None
+
+    def step_of(self, sid):
+        for layer in self.steps.values():
+            if sid in layer:
+                return layer[sid]
         return None
 
     # ------------------------------------------------------------ servers (read-only polls)
@@ -437,11 +467,11 @@ class Office:
                 state = "think"
             nm = self.name_of(s.sid)
             zone = nm["goal"] if nm and nm["goal"] in ZONES else "personal"
-            if not nm and self.cfg.get("rooms_by_folder") is True:                         # nobody named it: its folder's room
+            if (not nm or nm.get("fresh")) and self.cfg.get("rooms_by_folder") is True:   # no room from a name: its folder's room
                 zone = folder_room(s.proj)
             shown = bool(nm) and (zone != "personal" or nm.get("goal") == "personal")      # the name, in both languages
             full = bool(nm) and zone != "personal"                                          # what it does and needs: portfolio rows only
-            st = self.steps.get(s.sid) if full and not away else None                       # its task list's step, while the Mac keeps saying it
+            st = self.step_of(s.sid) if full and not away else None                         # its task list's step, while its machine keeps saying it
             if st and t - st["at"] > STEP_TTL_MS:
                 st = None
             people.append({
@@ -899,8 +929,13 @@ async def handle(office, reader, writer):
         if path == "/healthz":
             writer.write(response(200, b"ok"))
         elif method == "POST" and path in ("/api/names", "/api/names/fresh"):
+            source = dict(p.partition("=")[::2] for p in query.split("&") if p).get("from", "") if path.endswith("/fresh") else ""
             if not hmac.compare_digest(bearer, names_tok):
                 writer.write(response(401, b"no"))
+            elif source and not re.fullmatch(r"[A-Za-z0-9._-]{1,32}", source):
+                writer.write(response(400, b"from: a label of letters, digits, . _ - (up to 32)"))
+            elif path.endswith("/fresh") and source not in office.fresh and len(office.fresh) >= FRESH_SOURCES:
+                writer.write(response(429, b"too many machines keep names here (32); a machine frees its place by posting {}"))
             else:
                 n = int(headers.get("content-length", "0") or 0)
                 if n > 200000:
@@ -908,7 +943,7 @@ async def handle(office, reader, writer):
                 else:
                     body = await asyncio.wait_for(reader.readexactly(n), 5)
                     try:
-                        count = office.set_names(body, fresh=path.endswith("/fresh"))
+                        count = office.set_names(body, fresh=path.endswith("/fresh"), source=source)
                         writer.write(response(200, json.dumps({"names": count}).encode(), "application/json"))
                     except OSError:
                         print("names cache could not be written (data_dir owner or space)", flush=True)

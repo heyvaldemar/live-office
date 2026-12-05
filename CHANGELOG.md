@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-05
+
+- Names on the screen, off by default. `tools/names_local.py` reads, on your own machine, the titles of your Claude
+  Code sessions (the one you gave with `/rename`, else the one Claude Code made) and the step each is on from its task
+  list, and sends them to your own office only, as one POST to `/api/names/fresh` with the names token from a
+  `names.conf` of mode 600. It makes no model call, parses no prompt, reply, command or tool output, and the datagram
+  is unchanged. `docker compose run --rm -T init names --host <label>` prints the conf, `hook/install.py --names -`
+  prepares the tool and a timer (launchd on macOS, a systemd user timer elsewhere) as a step of its own, and
+  `python3 tools/wire_check.py --names --show` shows the one request it makes, with planted secrets that must never
+  come back. CI runs it.
+- The office keeps a names layer per machine (`?from=<label>`, up to 32), so one machine's names never wipe
+  another's, and with `"rooms_by_folder": true` a session named this way stays in its folder's room and shows its step.
+- The threat model's table of boundaries is one table again: a paragraph had split it before its last row.
+
 ## [1.3.0] - 2026-12-04
 
 - The office stays in the era you pick. Time travel through the eras is off by default and has a button of its own,

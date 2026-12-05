@@ -4,12 +4,16 @@
     init_config.py --config /data/config.json                  # create it if it is not there; print the page link
     init_config.py --config /data/config.json hook --host NAME [--addr IP] [--port 9998]
                                                                 # print a hook.conf for one machine (key=value lines)
+    init_config.py --config /data/config.json names --host NAME [--url URL]
+                                                                # print a names.conf for one machine: the optional names
+                                                                # layer (tools/names_local.py), off unless you run this
 
 The quick start (compose.yaml) runs the first form in a one-shot container before the office starts, as the office's
 own user, into the office's data volume; nothing is written anywhere else. An existing config is never changed: to
 start over, remove the volume (docker compose down -v). The secrets come from the operating system's random source
 (secrets.token_hex) and are printed only where they are needed: the page token in the link, the shared secret in the
-hook.conf the second form prints for the owner to put on a machine. Standard library only.
+hook.conf the second form prints for the owner to put on a machine, the names token in the names.conf the third form
+prints. Standard library only.
 """
 import argparse
 import json
@@ -94,6 +98,20 @@ def hook(path, host, addr, port):
     return 0
 
 
+def names(path, host, url):
+    cfg = load(path)
+    if cfg is None:
+        sys.exit("no config at %s yet: start the office first (docker compose up -d)" % path)
+    if not LABEL.fullmatch(host):
+        sys.exit("--host: letters, digits, - _ . (up to 32), the same label as that machine's hook.conf")
+    if not re.fullmatch(r"https?://[A-Za-z0-9.:\[\]-]+/?", url):
+        sys.exit("--url: the office as that machine reaches it, scheme://host[:port], like http://192.0.2.20:8080")
+    if not cfg.get("names_token"):
+        sys.exit("the config has no names_token")
+    sys.stdout.write("url=%s\ntoken=%s\nhost=%s\nsteps=on\n" % (url.rstrip("/"), cfg["names_token"], host))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config", default="/data/config.json")
@@ -102,7 +120,13 @@ def main():
     h.add_argument("--host", required=True, help="the label this machine shows on the screen")
     h.add_argument("--addr", default="127.0.0.1", help="the office's address as that machine reaches it (an IP literal)")
     h.add_argument("--port", type=int, default=9998)
+    n = sub.add_parser("names", help="print a names.conf for one machine (the optional names layer)")
+    n.add_argument("--host", required=True, help="that machine's label, as in its hook.conf")
+    n.add_argument("--url", default="http://localhost:%s" % os.environ.get("OFFICE_HTTP_PORT", "8080"),
+                   help="the office's page address as that machine reaches it")
     a = ap.parse_args()
+    if a.cmd == "names":
+        return names(a.config, a.host, a.url)
     if a.cmd == "hook":
         return hook(a.config, a.host, a.addr, a.port)
     return create(a.config)

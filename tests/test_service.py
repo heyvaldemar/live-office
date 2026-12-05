@@ -405,6 +405,26 @@ class FreshNamesTests(ServiceCase):
         self.post("/api/names/fresh", {a: {"name": "x"}})                                   # the Mac stopped saying it
         self.assertEqual(self.person(a)["doing"], "")
 
+    def test_each_machine_keeps_its_own_layer(self):
+        a, b = (hashlib.sha256(x).hexdigest()[:16] for x in (b"made-up-laptop-session", b"made-up-desk-session"))
+        for sid in (a, b):
+            self.event(sid=sid, ev="PreToolUse", kind="edit")
+        self.assertEqual(self.post("/api/names/fresh?from=laptop", {a: {"name": "Laptop work"}}), 1)
+        self.assertEqual(self.post("/api/names/fresh?from=desk", {b: {"name": "Desk work"}}), 1)
+        self.assertEqual((self.person(a)["name"], self.person(b)["name"]), ("Laptop work", "Desk work"))   # one never wipes the other
+        with open(os.path.join(self.dir, "names-fresh.json"), encoding="utf-8") as f:
+            saved = json.load(f)
+        self.assertEqual((saved["v"], saved["by"]["laptop"][a]["name"], saved["by"]["desk"][b]["name"]), (2, "Laptop work", "Desk work"))
+        for bad in ("my%20laptop", "x" * 33, "a/b"):
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                self.post("/api/names/fresh?from=" + bad, {a: {"name": "x"}})
+            self.assertEqual(cm.exception.code, 400)
+        self.post("/api/names/fresh?from=laptop", {})                                       # names turned off on the laptop
+        self.assertEqual((self.person(a)["name"], self.person(b)["name"]), ("", "Desk work"))
+        self.post("/api/names/fresh?from=desk", {})
+        with open(os.path.join(self.dir, "names-fresh.json"), encoding="utf-8") as f:
+            self.assertNotIn("laptop", json.load(f)["by"])
+
 
 
 class RateTests(unittest.TestCase):
@@ -823,6 +843,34 @@ class FolderRoomTests(unittest.TestCase):
         self.assertEqual(z["%016x" % 3], mod.folder_room(projs[2]))             # nobody named it: its folder's room
         self.assertNotEqual(mod.folder_room(projs[0]), "flagship")              # so the first two really did not follow their folders
         self.assertNotEqual(mod.folder_room(projs[1]), "personal")
+
+    def test_a_machine_named_session_keeps_its_folder_room_and_shows_its_step(self):
+        body = json.dumps({"%016x" % 1: {"name": "Made-up title", "doing": "Write the test", "next": "Run it"}}).encode()
+        mod, o = self.office(rooms_by_folder=True)
+        o.set_names(body, fresh=True, source="laptop")
+        proj = "%016x" % 5
+        z = self.zones(o, [proj])
+        p = o.snapshot()["people"][0]
+        self.assertEqual((z["%016x" % 1], p["name"], p["doing"], p["next"]), (mod.folder_room(proj), "Made-up title", "Write the test", "Run it"))
+        self.assertNotEqual(mod.folder_room(proj), "personal")
+        _, o = self.office()                                                    # without the setting: the personal room, no step
+        o.set_names(body, fresh=True, source="laptop")
+        z = self.zones(o, [proj])
+        p = o.snapshot()["people"][0]
+        self.assertEqual((z["%016x" % 1], p["name"], p["doing"]), ("personal", "Made-up title", ""))
+
+    def test_fresh_layers_file_and_the_cap_on_machines(self):
+        mod, o = self.office()
+        one = {"%016x" % 1: {"name": "A", "name_en": ""}}
+        self.assertEqual(mod.fresh_layers(one), {"": one})                      # the file of 1.3.0: the layer without a label
+        self.assertEqual(mod.fresh_layers({"v": 2, "by": {"desk": one}}), {"desk": one})
+        self.assertEqual(mod.fresh_layers({}), {})
+        for n in range(mod.FRESH_SOURCES):
+            o.set_names(json.dumps(one).encode(), fresh=True, source="m%d" % n)
+        with self.assertRaises(ValueError):
+            o.set_names(json.dumps(one).encode(), fresh=True, source="one-more")
+        o.set_names(b"{}", fresh=True, source="m0")                             # a machine that leaves frees its place
+        o.set_names(json.dumps(one).encode(), fresh=True, source="one-more")
 
 
 class DefaultsTests(unittest.TestCase):

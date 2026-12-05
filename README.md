@@ -32,7 +32,7 @@ A hook event hands the hook everything: the command, the file being written, the
 | `kind` | coarse kind from the tool's name only: `edit`, `run`, `browser`, `web`, `read`, `agent`, `ask`, `other` |
 | `wait` | `permission`, `input` or `null` |
 
-Never sent: `tool_input`, `tool_response`, commands, paths, file names, URLs, prompts, titles, messages, `transcript_path`, `cwd`, model names. A datagram is 206 to 222 bytes whatever the input, a 41 KB Write included. The format is in [SCHEMA.md](SCHEMA.md).
+Never sent: `tool_input`, `tool_response`, commands, paths, file names, URLs, prompts, titles, messages, `transcript_path`, `cwd`, model names. A datagram is 206 to 222 bytes whatever the input, a 41 KB Write included. The format is in [SCHEMA.md](SCHEMA.md). Titles reach the screen only through the optional names layer, a request of its own that you turn on yourself ([Names on the screen](#names-on-the-screen)).
 
 On the screen, `I` opens the wire panel: the datagrams as they arrive, with their size and delay, and today's counts.
 
@@ -88,6 +88,38 @@ For another machine, add `--addr <the office's LAN IP>` to the `hook` command an
 The hook is standard library only. It prints nothing, writes no files, always exits 0 and never waits for the service. An agent never stalls because the office is down.
 
 The same hook serves Claude Code, Codex, Gemini CLI, Qwen Code, Crush, GitHub Copilot CLI, Factory Droid and Auggie. OpenCode, Amp and Cline are out of reach, because they use in-process plugins. Cursor and Kiro are not covered yet.
+
+## Names on the screen
+
+Off by default. The hook never sends a title, and the quick start reads none. To give each person on the screen its session's title and the step it is on, turn the names layer on for a machine:
+
+```sh
+docker compose run --rm -T init names --host laptop | python3 hook/install.py --names -
+```
+
+Use the same label as the machine's hook, and add `--url http://<the office's LAN IP>:8080` for another machine. As with the hook, `install.py` only prepares files: `tools/names_local.py`, `names.conf` with mode 600, and a timer that runs the tool every minute (a launchd agent on macOS, a systemd user timer on Linux). `INSTALL.txt` has the lines that start it, show what it would send, and turn it off.
+
+The tool reads Claude Code's own files, and only three things in them:
+
+| It reads | It sends |
+|---|---|
+| the title you gave a session with `/rename`, else the one Claude Code made for it | the title, up to 80 characters |
+| the session's task list: the task in progress and the next pending one | both, up to 120 characters each |
+| the working folder of a recent message, for `only=` | nothing |
+
+It makes one POST to your own office, `/api/names/fresh?from=<label>`, with the names token from `names.conf`. It refuses a `names.conf` that others can read and never takes the token on a command line. Plain http goes only to an address off the internet (private, loopback, a VPN's shared range); anything else needs https. It sends when something changed and every 15 minutes otherwise. The key of each name is the same truncated sha256 of the session id that the datagram carries, so the office can put the name on the right person. Prompts, replies, commands, paths and tool output are never parsed. `only=~/work` in `names.conf` names only the sessions under that folder, and `steps=off` sends titles alone.
+
+```sh
+python3 tools/wire_check.py --names --show
+```
+
+![python3 tools/wire_check.py --names --show: one POST to /api/names/fresh with two titles and one task step, and the verdict that nothing planted came back](docs/media/names-wire-check.png)
+
+It runs the real tool on made-up transcripts and task lists with the same planted secrets: a token in a command, a password in tool output, a prompt, a private folder, a task's description. It fails if anything but titles and steps reaches the office. CI runs it on every change.
+
+Each machine keeps a layer of its own on the office, so two laptops never wipe each other's names. With `"rooms_by_folder": true` a named session stays in its folder's room. To turn names off, stop the timer and run `names_local.py --clear`, and the office forgets that machine's names.
+
+This covers Claude Code; I checked the formats against its 2.1 code. Codex and the other CLIs keep their sessions in formats of their own, which the tool does not read, so their people stay nameless.
 
 ## Art
 
@@ -180,7 +212,7 @@ hook/          live_office_hook.py, merge_settings.py, install.py
 service/       server.py, Dockerfile, compose.yml (the quick start), config.example.json
 web/           index.html, office.js (renderer), live.js, assets.js (free art), voices.js, music.js
 tts/           the speech server
-tools/         wire_check.py, init_config.py, import_limezu.sh, fake_events.py, capture.mjs, draw_props.py
+tools/         wire_check.py, init_config.py, names_local.py, import_limezu.sh, fake_events.py, capture.mjs, draw_props.py
 tests/
 compose.yaml   SCHEMA.md   THIRD_PARTY.md   docs/threat-model.md
 ```
