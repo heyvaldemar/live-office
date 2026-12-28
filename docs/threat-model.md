@@ -40,7 +40,8 @@ a project, which is the point; nothing about the folder itself can be read from 
 | Threat | Answer | How to check it yourself |
 |---|---|---|
 | The hook leaks content (a bug, a new CLI field, a long input) | The hook builds the payload from a fixed list of fields; `kind` comes from the tool **name** only, never its input; identifying fields are read only at the top level of the JSON | `python3 tools/wire_check.py --show` runs the real hook on every CLI's events with planted secrets (a token in a command, a password in a file, a prompt, private paths) and fails if any of them comes back. CI runs it on every change |
-| Someone on the network reads the datagrams | They carry no content. `sid` is a truncated sha256 of the session id; `proj` is a keyed HMAC of the folder, so a folder name cannot be guessed from it without the secret | read the datagrams `wire_check.py --show` prints |
+| The hook sends or writes something beside the datagram (a second address, a connection, a file) | The hook opens one UDP socket, sends once and exits; it writes nothing | `python3 tools/wire_check.py --syscalls` reads the kernel's record of each run and refuses every system call that is not on its short list; `python3 tests/test_wire_check.py` breaks the hook nineteen ways and fails unless each is refused. CI runs both. It catches a mistake or a feature that drifts; a hook written to deceive can notice the tracer, so read the version you install |
+| Someone on the network reads the datagrams | They carry no content, but they are signed, not encrypted: the event's name, the kind of work, the machine's label and the time can be read on the way. On a network that is not yours, send them through a VPN. `sid` is a truncated sha256 of the session id; `proj` is a keyed HMAC of the folder, so a folder name cannot be guessed from it without the secret | read the datagrams `wire_check.py --show` prints |
 | Someone on the network forges people on the screen | Every datagram is signed (HMAC-SHA256 with the shared secret, or a per-host secret); the service drops a bad MAC, a timestamp more than 120 s off, a MAC already seen in 120 s (replay), and rate-limits senders | `python3 tests/test_service.py` (forged, stale, replayed, flooded) |
 | A bad datagram crashes or bloats the service | It caps the datagram's size, parses only the eight fields, counts drops without logging their content, keeps state in memory with caps and evicts old hosts | the same tests |
 | Someone opens the TV page | The page and its stream need the page token (a cookie after the first visit) or a password (scrypt hash in the config, a signed cookie for 90 days); the quick start binds to 127.0.0.1 unless you choose `OFFICE_BIND` | `curl -i http://localhost:8080/` answers 401 |
@@ -57,8 +58,10 @@ a project, which is the point; nothing about the folder itself can be read from 
 
 - A machine that is already compromised: whoever runs code as you can read your sessions without this project.
 - The agent CLIs themselves, and what they send to their model providers. Live Office sees less than they do.
-- Traffic analysis: someone who watches the network can tell that a host is busy and when. The datagram hides what,
-  not that.
+- Traffic analysis: someone who watches the network can tell that a host is busy, when, and with what kind of work. The
+  datagram hides the content, not the activity.
+- What a team makes of it. The office shows who is working and when, and with more than one person's machines that is
+  information about people. Agree on it with them first, and label machines, not persons.
 - A TV in a room other people walk through. The screen shows rooms and kinds of work (editing, running, waiting), and
   the optional names layer shows session titles you choose to send; place the screen accordingly.
 - The optional names layer (`POST /api/names/fresh`, Bearer token) carries the titles and steps you chose to send;
