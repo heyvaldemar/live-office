@@ -14,7 +14,9 @@ conversation_id for Auggie), and each datagram is checked for the event, kind an
 Nothing here talks to a service or to anything outside this machine: the hook runs with a throwaway HOME and config
 (made-up host label and secret) that point it at a UDP socket this script opens on 127.0.0.1. The events carry planted
 secrets (a token in a Bash command, a password in a file being written, a prompt, private paths); the script fails if
-any of them, or any word of the tool input, comes back in a datagram.
+any of them, or any word of the tool input, comes back in a datagram. It also fails unless the datagram is exactly one
+line of JSON with the eight fields and its HMAC-SHA256, with the version, the label, the hashes and a time within a
+minute of the clock: a field that only has the right shape could carry the input in its digits.
 
 A socket only sees what is sent to it: a hook that sent the input to a second address as well would pass. So --syscalls
 runs each event once more under strace and reads the kernel's record of every system call. It allows one UDP socket, one
@@ -28,6 +30,7 @@ opens on 127.0.0.1. It fails unless exactly one request comes, to /api/names/fre
 nothing else: no prompt, command, path, file content, task description or working folder.
 """
 import argparse
+import calendar
 import hashlib
 import hmac
 import http.server
@@ -310,6 +313,17 @@ def ways_out(record, port, size):
     return bad
 
 
+def off_the_clock(t, now):
+    """True unless t is a UTC time in the hook's format within a minute of now: digits alone could carry anything."""
+    if not isinstance(t, str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", t):
+        return True
+    try:
+        sent = calendar.timegm(time.strptime(t[:19], "%Y-%m-%dT%H:%M:%S")) + int(t[20:23]) / 1000
+    except (ValueError, OverflowError):
+        return True
+    return abs(now - sent) > 60
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--show", action="store_true", help="print each datagram as received")
@@ -354,7 +368,7 @@ def main():
                 except socket.timeout:
                     d = None
                 if i == 0:
-                    got = d
+                    got, at = d, time.time()
                 if d is None:
                     break
             if got is None:
@@ -366,13 +380,21 @@ def main():
                                                           if w in text.split("\n")[0]]
             if leaked:
                 bad.append(label + ": " + ", ".join(leaked))
-            d = json.loads(text.split("\n")[0])
+            lines = text.split("\n")
+            if len(lines) != 2 or not hmac.compare_digest(lines[1].encode(), hmac.new(SECRET.encode(), lines[0].encode(), hashlib.sha256).hexdigest().encode()):
+                bad.append(label + ": not one line of JSON, then its HMAC-SHA256 under the config's secret, and nothing more")
+            try:
+                d = json.loads(lines[0])
+                if sorted(d) != sorted(["v", "t", "host", "sid", "proj", "ev", "kind", "wait"]):
+                    raise ValueError
+            except (ValueError, TypeError):
+                bad.append(label + ": the first line is not JSON with the eight fields and nothing else")
+                continue
             sess = ev.get("session_id") or ev.get("conversation_id")
             folder = hmac.new(SECRET.encode(), b"proj\0" + ev["cwd"].encode(), hashlib.sha256).hexdigest()[:16]
-            if d["host"] != "laptop" or d["proj"] != folder or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", d["t"]):
-                bad.append(label + ": the label, the folder's keyed hash or the time is not what it should be")
-            if (d["ev"], d["kind"], d["wait"]) != want or sorted(d) != sorted(["v", "t", "host", "sid", "proj", "ev", "kind", "wait"]) \
-                    or d["sid"] != hashlib.sha256(sess.encode()).hexdigest()[:16]:
+            if type(d["v"]) is not int or d["v"] != 1 or d["host"] != "laptop" or d["proj"] != folder or off_the_clock(d["t"], at):
+                bad.append(label + ": the version, the label, the folder's keyed hash or the time is not what it should be")
+            if (d["ev"], d["kind"], d["wait"]) != want or d["sid"] != hashlib.sha256(sess.encode()).hexdigest()[:16]:
                 bad.append(label + ": carried %s %s %s, wanted %s %s %s" % (d["ev"], d["kind"], d["wait"], *want))
             if a.syscalls:
                 rec = os.path.join(tmp, "strace.txt")
