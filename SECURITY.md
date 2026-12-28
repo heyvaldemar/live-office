@@ -26,8 +26,8 @@ and nothing from a tool's input, a prompt, a path or a file ever leaves the mach
 [docs/threat-model.md](docs/threat-model.md)). Anything that breaks it is a vulnerability: a field that carries more
 than it should, a way to make the hook send content, a way past the signature, replay or rate checks of the service,
 a way to read the page or its stream without the token or password, a way out of the speech container's network.
-`python3 tools/wire_check.py --show` is the test anyone can run; a report that makes it print a planted secret is
-the strongest kind.
+`python3 tools/wire_check.py --show` is the test anyone can run, and `--syscalls` asks the kernel the same question; a
+report that makes it print a planted secret, or a broken hook that both let through, is the strongest kind.
 
 ## Supply chain
 

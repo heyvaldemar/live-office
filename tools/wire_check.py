@@ -5,6 +5,7 @@ datagram each one becomes.
   python3 tools/wire_check.py            # a table: event, bytes in on stdin, bytes out on the wire, the hook's time
   python3 tools/wire_check.py --show     # and every datagram as it was received
   python3 tools/wire_check.py --cli gemini   # one CLI only: claude, codex, gemini, qwen, crush, copilot, factory, auggie
+  python3 tools/wire_check.py --syscalls     # Linux with strace: and every way out the hook used, as the kernel saw it
   python3 tools/wire_check.py --names --show # the optional names layer instead: the one request tools/names_local.py makes
 
 Every CLI the hook serves gets its own events, shaped as that CLI documents its hook input (its own event and tool names,
@@ -15,6 +16,11 @@ Nothing here talks to a service or to anything outside this machine: the hook ru
 secrets (a token in a Bash command, a password in a file being written, a prompt, private paths); the script fails if
 any of them, or any word of the tool input, comes back in a datagram.
 
+A socket only sees what is sent to it: a hook that sent the input to a second address as well would pass. So --syscalls
+runs each event once more under strace and reads the kernel's record: one UDP socket, one send of exactly the datagram's
+bytes to the one address in the hook's config, and no other socket, connection, write, file opened for writing or
+process. tests/test_wire_check.py breaks the hook on purpose, one way at a time, and fails unless this check notices.
+
 With --names it checks the optional names layer the same way: the real tools/names_local.py reads a throwaway Claude
 Code folder (made-up transcripts and task lists with the same planted secrets) and sends to an HTTP server this script
 opens on 127.0.0.1. It fails unless exactly one request comes, to /api/names/fresh, carrying titles and task steps and
@@ -22,9 +28,11 @@ nothing else: no prompt, command, path, file content, task description or workin
 """
 import argparse
 import hashlib
+import hmac
 import http.server
 import json
 import os
+import re
 import shutil
 import socket
 import statistics
@@ -60,6 +68,8 @@ def events():
                                    tool_response={"success": True, "filePath": "/Users/someone/clients/acme-PLANTED/PLANTED-file-name.py"})),
         ("PreToolUse WebFetch", dict(base, hook_event_name="PreToolUse", tool_name="WebFetch",
                                      tool_input={"url": "https://acme-PLANTED.internal/wiki", "prompt": "PLANTED prompt about the merger"})),
+        ("PreToolUse mcp tool", dict(base, hook_event_name="PreToolUse", tool_name="mcp__acme-PLANTED__run_query",
+                                     tool_input={"sql": "PLANTED prompt about the merger"})),
         ("Notification permission", dict(base, hook_event_name="Notification", notification_type="permission_prompt",
                                          message="Claude needs your permission to use Bash on acme-PLANTED.internal")),
         ("SubagentStart", dict(base, hook_event_name="SubagentStart", agent_type="general-purpose")),
@@ -244,8 +254,41 @@ def names_check(show):
 
 
 CLAUDE_WANT = [("SessionStart", None, None), ("UserPromptSubmit", None, None), ("PreToolUse", "run", None), ("PreToolUse", "edit", None),
-               ("PostToolUse", "edit", None), ("PreToolUse", "web", None), ("Notification", None, "permission"), ("SubagentStart", None, None),
+               ("PostToolUse", "edit", None), ("PreToolUse", "web", None), ("PreToolUse", "other", None), ("Notification", None, "permission"),
+               ("SubagentStart", None, None),
                ("Stop", None, None), ("SessionEnd", None, None)]
+
+
+# Every way out of a process: the network, a write to any descriptor, a file made or changed, another process.
+# A leading ? lets strace skip a call this machine's architecture does not have.
+WAYS_OUT = ("%network,?execve,?execveat,?fork,?vfork,?clone,?clone3,?write,?writev,?pwrite64,?pwritev,?pwritev2,?sendfile,?splice,"
+            "?open,?creat,?openat,?openat2,?mkdir,?mkdirat,?mknod,?mknodat,?rename,?renameat,?renameat2,?link,?linkat,?symlink,"
+            "?symlinkat,?truncate,?ftruncate,?unlink,?unlinkat,?memfd_create,?io_uring_setup,?ptrace")
+WRITING = re.compile(r"\bO_(WRONLY|RDWR|CREAT|TRUNC|APPEND|TMPFILE)\b")
+
+
+def ways_out(record, port, size):
+    """What the kernel's record shows beyond the one send the hook is for, as a list of complaints (empty: nothing else)."""
+    bad, sockets, sends, starts = [], 0, 0, 0
+    to = re.compile(r"sin_port=htons\(%d\), sin_addr=inet_addr\(\"127\.0\.0\.1\"\)" % port)
+    for line in record.splitlines():
+        m = re.match(r"(?:\d+ +)?(\w+)\(", line)
+        if not m:
+            continue
+        call = m.group(1)
+        if call == "execve" and not starts:
+            starts += 1                                   # the interpreter itself
+        elif call == "socket" and not sockets and re.search(r"socket\(AF_INET, SOCK_DGRAM", line):
+            sockets += 1
+        elif call == "sendto" and not sends and to.search(line) and line.endswith("= %d" % size):
+            sends += 1
+        elif call in ("open", "openat", "openat2") and not WRITING.search(line):
+            pass                                          # reading: the interpreter, the hook, its config
+        else:
+            bad.append(call)
+    if sends != 1:
+        bad.append("%d sends of the datagram to the address in the config" % sends)
+    return bad
 
 
 def main():
@@ -253,10 +296,15 @@ def main():
     ap.add_argument("--show", action="store_true", help="print each datagram as received")
     ap.add_argument("--runs", type=int, default=7, help="runs per event for the timing (median)")
     ap.add_argument("--cli", default="all", help="claude, codex, gemini, qwen, crush, copilot, factory, auggie, or all (default)")
+    ap.add_argument("--syscalls", action="store_true", help="run each event once more under strace (Linux) and allow one way out only")
+    ap.add_argument("--hook", default=HOOK, help="the hook to check (default: the one in this repository)")
     ap.add_argument("--names", action="store_true", help="check the optional names layer (tools/names_local.py) instead")
     a = ap.parse_args()
     if a.names:
         return names_check(a.show)
+    if a.syscalls and not shutil.which("strace"):
+        ap.error("--syscalls needs strace, on Linux")
+    hook = os.path.abspath(a.hook)
     sets = [("claude", [(lb, ev, w) for (lb, ev), w in zip(events(), CLAUDE_WANT)])] + list(cli_events().items())
     if a.cli != "all":
         sets = [s for s in sets if s[0] == a.cli]
@@ -280,7 +328,7 @@ def main():
             times, got = [], None
             for i in range(a.runs if cli == "claude" else 1):
                 t = time.perf_counter()
-                subprocess.run([sys.executable, "-I", "-S", HOOK], input=stdin, capture_output=True, cwd=tmp, env=env)
+                subprocess.run([sys.executable, "-I", "-S", hook], input=stdin, capture_output=True, cwd=tmp, env=env)
                 times.append((time.perf_counter() - t) * 1000)
                 try:
                     d = sock.recvfrom(4096)[0]
@@ -288,6 +336,8 @@ def main():
                     d = None
                 if i == 0:
                     got = d
+                if d is None:
+                    break
             if got is None:
                 bad.append(label + ": no datagram")
                 continue
@@ -299,9 +349,24 @@ def main():
                 bad.append(label + ": " + ", ".join(leaked))
             d = json.loads(text.split("\n")[0])
             sess = ev.get("session_id") or ev.get("conversation_id")
+            folder = hmac.new(SECRET.encode(), b"proj\0" + ev["cwd"].encode(), hashlib.sha256).hexdigest()[:16]
+            if d["host"] != "laptop" or d["proj"] != folder or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", d["t"]):
+                bad.append(label + ": the label, the folder's keyed hash or the time is not what it should be")
             if (d["ev"], d["kind"], d["wait"]) != want or sorted(d) != sorted(["v", "t", "host", "sid", "proj", "ev", "kind", "wait"]) \
                     or d["sid"] != hashlib.sha256(sess.encode()).hexdigest()[:16]:
                 bad.append(label + ": carried %s %s %s, wanted %s %s %s" % (d["ev"], d["kind"], d["wait"], *want))
+            if a.syscalls:
+                rec = os.path.join(tmp, "strace.txt")
+                subprocess.run(["strace", "-f", "-qq", "-s", "0", "-e", "signal=none", "-e", "trace=" + WAYS_OUT, "-o", rec,
+                                sys.executable, "-I", "-S", hook], input=stdin, capture_output=True, cwd=tmp, env=env)
+                try:
+                    sock.recvfrom(4096)
+                except socket.timeout:
+                    pass
+                with open(rec) as f:
+                    more = ways_out(f.read(), sock.getsockname()[1], len(got))
+                if more:
+                    bad.append(label + ": the kernel's record is not one datagram and nothing else: " + ", ".join(sorted(set(more))))
             sizes.append(len(got))
             rows.append((label, len(stdin), len(got), statistics.median(times), text))
         w = max(len(r[0]) for r in rows)
@@ -318,6 +383,9 @@ def main():
             return 1
         print("%d events from %d CLIs, each the event, kind and wait it should be, eight fields only" % (len(rows), len(sets)))
         print("nothing planted came back: no command, path, file content, prompt, URL or message on the wire")
+        if a.syscalls:
+            print("strace, %d events: one UDP socket and one send each, to the address in the hook's config; no other socket,"
+                  " connection, write, file opened for writing or process" % len(rows))
         return 0
     finally:
         sock.close()

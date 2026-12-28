@@ -63,6 +63,15 @@ jobs:
       - name: Every CLI's events through the real hook, every datagram printed
         run: python3 tools/wire_check.py --show
 
+      - name: strace
+        run: command -v strace || { sudo apt-get update -qq && sudo apt-get install -y -qq strace; }
+
+      - name: The same events, every way out the hook used as the kernel saw it
+        run: python3 tools/wire_check.py --runs 1 --syscalls
+
+      - name: The check, shown its bugs (twelve broken hooks, every one refused)
+        run: python3 tests/test_wire_check.py
+
       - name: The optional names layer, its one request printed
         run: python3 tools/wire_check.py --names --show
 
