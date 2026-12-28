@@ -48,7 +48,7 @@ python3 tools/wire_check.py --show
 
 It runs the real hook on 52 events, each shaped the way one of eight CLIs documents its hook input, with secrets planted in them: a token in a Bash command, a password in a file being written, a prompt, private paths. It prints every datagram and fails if anything planted comes back. CI runs it on every change.
 
-A socket sees only what is sent to it, so on Linux the check can also ask the kernel. `python3 tools/wire_check.py --syscalls` runs each event under strace and allows one way out: one UDP socket, one send, to the address in the hook's config. And the check is shown its own bugs: `python3 tests/test_wire_check.py` breaks the hook twelve ways, from an unkeyed folder hash to a second datagram for someone else, and fails unless every broken hook is refused.
+A socket sees only what is sent to it, so on Linux the check can also ask the kernel. `python3 tools/wire_check.py --syscalls` runs each event under strace and reads every system call: one UDP socket and one send, to the address in the hook's config, and beyond that only calls that read, allocate memory or ask the clock. It is a list of what the hook may ask, not of what it may not, so a way out nobody thought of fails too. And the check is shown its own bugs: `python3 tests/test_wire_check.py` breaks the hook fourteen ways, from an unkeyed folder hash to a second datagram for someone else, and fails unless every broken hook is refused.
 
 The privacy claim is a test, not a paragraph.
 

@@ -26,6 +26,7 @@ WAIT = 'WAIT_BY_TYPE.get(field(head, "notification_type") or "")'
 LAST = '"kind":%s,"wait":%s}\' % ('
 CONF = "    host, addr, port, secret = cfg\n"
 SEND = '        s.sendto(payload + b"\\n" + mac, (addr, port))\n'
+QUIET = "        try:\n            %s\n        except OSError:\n            pass\n"
 
 # (what is broken, the released line, the broken one)
 BUGS = [
@@ -41,6 +42,9 @@ BUGS = [
     ("a second datagram, to another port", SEND, SEND + '        s.sendto(head.encode()[:1200], ("127.0.0.1", 9))\n'),
     ("a second datagram, to another address", SEND, SEND + '        s.sendto(head.encode()[:1200], ("127.0.0.2", port))\n'),
     ("a TCP connection that fails quietly", SEND, SEND + '        try:\n            _socket.socket().connect(("127.0.0.1", 9))\n        except OSError:\n            pass\n'),
+    # no socket, no write, no file opened: a list of calls to refuse did not have these two
+    ("the input stored as an extended attribute", SEND, SEND + QUIET % 'os.setxattr(os.environ["TMPDIR"], "user.hook", head.encode()[:1000])'),
+    ("a piece of the input as a file's timestamp", SEND, SEND + QUIET % 'os.utime(os.environ["TMPDIR"], ns=(int.from_bytes(head.encode()[300:306], "big"),) * 2)'),
 ]
 
 

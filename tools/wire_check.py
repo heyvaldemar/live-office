@@ -5,7 +5,7 @@ datagram each one becomes.
   python3 tools/wire_check.py            # a table: event, bytes in on stdin, bytes out on the wire, the hook's time
   python3 tools/wire_check.py --show     # and every datagram as it was received
   python3 tools/wire_check.py --cli gemini   # one CLI only: claude, codex, gemini, qwen, crush, copilot, factory, auggie
-  python3 tools/wire_check.py --syscalls     # Linux with strace: and every way out the hook used, as the kernel saw it
+  python3 tools/wire_check.py --syscalls     # Linux with strace: and everything the hook asked of the kernel
   python3 tools/wire_check.py --names --show # the optional names layer instead: the one request tools/names_local.py makes
 
 Every CLI the hook serves gets its own events, shaped as that CLI documents its hook input (its own event and tool names,
@@ -17,9 +17,10 @@ secrets (a token in a Bash command, a password in a file being written, a prompt
 any of them, or any word of the tool input, comes back in a datagram.
 
 A socket only sees what is sent to it: a hook that sent the input to a second address as well would pass. So --syscalls
-runs each event once more under strace and reads the kernel's record: one UDP socket, one send of exactly the datagram's
-bytes to the one address in the hook's config, and no other socket, connection, write, file opened for writing or
-process. tests/test_wire_check.py breaks the hook on purpose, one way at a time, and fails unless this check notices.
+runs each event once more under strace and reads the kernel's record of every system call. It allows one UDP socket, one
+send of exactly the datagram's bytes to the one address in the hook's config, and a short list of calls that only read,
+allocate memory or ask the clock. Every other call fails, known or not: a list of what to refuse would be one more
+filter. tests/test_wire_check.py breaks the hook on purpose, one way at a time, and fails unless this check notices.
 
 With --names it checks the optional names layer the same way: the real tools/names_local.py reads a throwaway Claude
 Code folder (made-up transcripts and task lists with the same planted secrets) and sends to an HTTP server this script
@@ -259,33 +260,51 @@ CLAUDE_WANT = [("SessionStart", None, None), ("UserPromptSubmit", None, None), (
                ("Stop", None, None), ("SessionEnd", None, None)]
 
 
-# Every way out of a process: the network, a write to any descriptor, a file made or changed, another process.
-# A leading ? lets strace skip a call this machine's architecture does not have.
-WAYS_OUT = ("%network,?execve,?execveat,?fork,?vfork,?clone,?clone3,?write,?writev,?pwrite64,?pwritev,?pwritev2,?sendfile,?splice,"
-            "?open,?creat,?openat,?openat2,?mkdir,?mkdirat,?mknod,?mknodat,?rename,?renameat,?renameat2,?link,?linkat,?symlink,"
-            "?symlinkat,?truncate,?ftruncate,?unlink,?unlinkat,?memfd_create,?io_uring_setup,?ptrace")
+# What a process that works one datagram out and sends it asks of the kernel: memory, reading, its own identity and
+# limits, the clock. None of these carries anything out of the process. The list says what is allowed, not what is
+# forbidden, so a way out nobody thought of fails like the ones somebody did: an extended attribute, a file's timestamp,
+# a message queue, a signal, an exit code. A call that is harmless on your system and missing here belongs here.
+HARMLESS = frozenset("""
+    brk mmap mmap2 munmap mprotect mremap madvise mseal map_shadow_stack
+    read pread64 readv preadv close close_range lseek _llseek dup dup2 dup3
+    fstat fstat64 newfstatat fstatat64 stat stat64 lstat lstat64 statx access faccessat faccessat2
+    readlink readlinkat getcwd getdents getdents64
+    getpid getppid gettid getuid getuid32 geteuid geteuid32 getgid getgid32 getegid getegid32
+    set_tid_address set_robust_list rseq arch_prctl prlimit64 getrlimit ugetrlimit sched_getaffinity getrandom uname sysinfo
+    futex rt_sigaction rt_sigprocmask sigaltstack clock_gettime clock_gettime64 gettimeofday time
+""".split())
+# fcntl and ioctl only as these: the flags of the process's own descriptors, and whether one of them is a terminal.
+OWN_DESCRIPTOR = re.compile(r"\d+, (F_GETFD|F_SETFD|F_GETFL|F_SETFL|F_DUPFD_CLOEXEC|TCGETS|TCGETS2|TIOCGWINSZ|FIONBIO|FIOCLEX|FIONCLEX)\b")
 WRITING = re.compile(r"\bO_(WRONLY|RDWR|CREAT|TRUNC|APPEND|TMPFILE)\b")
 
 
 def ways_out(record, port, size):
-    """What the kernel's record shows beyond the one send the hook is for, as a list of complaints (empty: nothing else)."""
+    """What the kernel's record holds beyond what this hook needs, as a list of complaints (empty: nothing else)."""
     bad, sockets, sends, starts = [], 0, 0, 0
     to = re.compile(r"sin_port=htons\(%d\), sin_addr=inet_addr\(\"127\.0\.0\.1\"\)" % port)
     for line in record.splitlines():
-        m = re.match(r"(?:\d+ +)?(\w+)\(", line)
+        m = re.match(r"(?:\d+ +)?(\w+)\((.*)", line)
         if not m:
+            if line.strip():
+                bad.append("a line this check cannot read")
             continue
-        call = m.group(1)
-        if call == "execve" and not starts:
+        call, rest = m.groups()
+        if call in HARMLESS:
+            pass
+        elif call == "execve" and not starts:
             starts += 1                                   # the interpreter itself
-        elif call == "socket" and not sockets and re.search(r"socket\(AF_INET, SOCK_DGRAM", line):
+        elif call == "socket" and not sockets and rest.startswith("AF_INET, SOCK_DGRAM"):
             sockets += 1
-        elif call == "sendto" and not sends and to.search(line) and line.endswith("= %d" % size):
+        elif call == "sendto" and not sends and to.search(rest) and line.endswith("= %d" % size):
             sends += 1
-        elif call in ("open", "openat", "openat2") and not WRITING.search(line):
+        elif call in ("open", "openat", "openat2") and not WRITING.search(rest):
             pass                                          # reading: the interpreter, the hook, its config
+        elif call in ("fcntl", "fcntl64", "ioctl") and OWN_DESCRIPTOR.match(rest):
+            pass
+        elif call in ("exit", "exit_group") and rest.startswith("0)"):
+            pass
         else:
-            bad.append(call)
+            bad.append(call)                              # anything this check does not know is refused
     if sends != 1:
         bad.append("%d sends of the datagram to the address in the config" % sends)
     return bad
@@ -296,7 +315,7 @@ def main():
     ap.add_argument("--show", action="store_true", help="print each datagram as received")
     ap.add_argument("--runs", type=int, default=7, help="runs per event for the timing (median)")
     ap.add_argument("--cli", default="all", help="claude, codex, gemini, qwen, crush, copilot, factory, auggie, or all (default)")
-    ap.add_argument("--syscalls", action="store_true", help="run each event once more under strace (Linux) and allow one way out only")
+    ap.add_argument("--syscalls", action="store_true", help="run each event once more under strace (Linux) and allow one datagram and harmless calls only")
     ap.add_argument("--hook", default=HOOK, help="the hook to check (default: the one in this repository)")
     ap.add_argument("--names", action="store_true", help="check the optional names layer (tools/names_local.py) instead")
     a = ap.parse_args()
@@ -357,7 +376,7 @@ def main():
                 bad.append(label + ": carried %s %s %s, wanted %s %s %s" % (d["ev"], d["kind"], d["wait"], *want))
             if a.syscalls:
                 rec = os.path.join(tmp, "strace.txt")
-                subprocess.run(["strace", "-f", "-qq", "-s", "0", "-e", "signal=none", "-e", "trace=" + WAYS_OUT, "-o", rec,
+                subprocess.run(["strace", "-f", "-qq", "-s", "0", "-e", "signal=none", "-o", rec,
                                 sys.executable, "-I", "-S", hook], input=stdin, capture_output=True, cwd=tmp, env=env)
                 try:
                     sock.recvfrom(4096)
@@ -366,7 +385,7 @@ def main():
                 with open(rec) as f:
                     more = ways_out(f.read(), sock.getsockname()[1], len(got))
                 if more:
-                    bad.append(label + ": the kernel's record is not one datagram and nothing else: " + ", ".join(sorted(set(more))))
+                    bad.append(label + ": the kernel was asked for more than one datagram: " + ", ".join(sorted(set(more))))
             sizes.append(len(got))
             rows.append((label, len(stdin), len(got), statistics.median(times), text))
         w = max(len(r[0]) for r in rows)
@@ -384,8 +403,8 @@ def main():
         print("%d events from %d CLIs, each the event, kind and wait it should be, eight fields only" % (len(rows), len(sets)))
         print("nothing planted came back: no command, path, file content, prompt, URL or message on the wire")
         if a.syscalls:
-            print("strace, %d events: one UDP socket and one send each, to the address in the hook's config; no other socket,"
-                  " connection, write, file opened for writing or process" % len(rows))
+            print("strace, %d events: one UDP socket and one send each, to the address in the hook's config; every other system"
+                  " call only reads, allocates memory or asks the clock, and any call not on that list would have failed" % len(rows))
         return 0
     finally:
         sock.close()

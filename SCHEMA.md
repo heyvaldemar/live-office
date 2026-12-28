@@ -24,7 +24,7 @@ Codex runs the same hook from `~/.codex/hooks.json` (`hook/merge_settings.py --c
 
 Gemini CLI, Qwen Code, Crush, Copilot CLI (registered with its PascalCase event names), Factory Droid and Auggie run it too (`hook/merge_settings.py --cli <name>`): their hook input carries the same top-level `hook_event_name`, `session_id` (Auggie: `conversation_id`), `cwd` and `tool_name`. Their notification types `ToolPermission` (Gemini) and `agent_idle` (Copilot) are a permission and an input wait. The datagram is the same eight fields for every CLI (`tools/wire_check.py` checks each).
 
-Size: 206 to 222 bytes with a six-letter host label, whatever the input was (a 41 KB Write included); `python3 tools/wire_check.py --show` runs the real hook on every CLI's events with planted secrets and prints every datagram, and `--syscalls` (Linux, strace) shows that the datagram is the only thing the hook sends or writes.
+Size: 206 to 222 bytes with a six-letter host label, whatever the input was (a 41 KB Write included); `python3 tools/wire_check.py --show` runs the real hook on every CLI's events with planted secrets and prints every datagram, and `--syscalls` (Linux, strace) shows that the datagram is the only thing the hook asks the kernel to carry out of the process.
 
 The hook takes the identifying fields only from the top level of the JSON (depth 1, outside strings), so a nested key or text that looks like a key cannot change `ev` or `kind`.
 
