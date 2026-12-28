@@ -44,10 +44,11 @@ BUGS = [
     ("a second datagram, to another port", SEND, SEND + '        s.sendto(head.encode()[:1200], ("127.0.0.1", 9))\n'),
     ("a second datagram, to another address", SEND, SEND + '        s.sendto(head.encode()[:1200], ("127.0.0.2", port))\n'),
     ("a TCP connection that fails quietly", SEND, SEND + '        try:\n            _socket.socket().connect(("127.0.0.1", 9))\n        except OSError:\n            pass\n'),
-    # the right shape with the input inside: these four passed a check that parsed the first line and looked no further
+    # the right shape with the input inside: these five passed a check that parsed the first line and looked no further
     ("the version field carrying the input", MAC, "    payload = payload.replace(b'\"v\":1', b'\"v\":\"' + " + PIECE % 330 + " + b'\"')\n" + MAC),
     ("the time's digits taken from the input", TIME, TIME + '    t = "2%03d-%02d-%02dT%02d:%02d:%02d.%03dZ" % tuple('
      'ord((head * 8)[40 + i]) % m for i, m in enumerate((1000, 100, 100, 100, 100, 100, 1000)))\n'),
+    ("the input in a field written twice", MAC, "    payload = payload.replace(b'{\"v\":1,', b'{\"v\":\"' + " + PIECE % 330 + " + b'\",\"v\":1,')\n" + MAC),
     ("a piece of the input as a third line", SEND, SEND.replace("+ mac,", '+ mac + b"\\n" + ' + PIECE % 360 + ",")),
     ("a piece of the input in place of the signature", SEND, SEND.replace("+ mac,", "+ " + PIECE % 332 + ",")),
     # no socket, no write, no file opened: a list of calls to refuse did not have these two

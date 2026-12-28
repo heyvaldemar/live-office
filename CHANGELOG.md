@@ -9,10 +9,11 @@ All notable changes to this project are recorded here. Versions follow [Semantic
   and allows one UDP socket and one send, to the address in the hook's config, and beyond that only calls that read,
   allocate memory or ask the clock. It is a list of what is allowed: a first version listed what to refuse, and a hook
   that kept the input in a file's extended attribute passed it. The hook itself is unchanged and was clean.
-- `tests/test_wire_check.py` shows the check its bugs: eighteen broken copies of the hook, every one refused, or CI
+- `tests/test_wire_check.py` shows the check its bugs: nineteen broken copies of the hook, every one refused, or CI
   fails.
 - The check also verifies the signature and that nothing follows it, and compares the version, the machine's label, the
-  folder's keyed hash and the time (within a minute of the clock): a field of the right shape could carry the input.
+  folder's keyed hash and the time (within a minute of the clock), and the first line byte for byte against what the
+  check builds itself: a field of the right shape, or one written twice, could carry the input.
   A tool nobody mapped (an MCP server's, whose name can name a client) must leave as `other`: 52 events.
 - The threat model says plainly that datagrams are signed, not encrypted, and that an office for a team shows when
   people work.

@@ -15,8 +15,9 @@ Nothing here talks to a service or to anything outside this machine: the hook ru
 (made-up host label and secret) that point it at a UDP socket this script opens on 127.0.0.1. The events carry planted
 secrets (a token in a Bash command, a password in a file being written, a prompt, private paths); the script fails if
 any of them, or any word of the tool input, comes back in a datagram. It also fails unless the datagram is exactly one
-line of JSON with the eight fields and its HMAC-SHA256, with the version, the label, the hashes and a time within a
-minute of the clock: a field that only has the right shape could carry the input in its digits.
+line of JSON and its HMAC-SHA256, and unless that line is, byte for byte, what the check builds itself from the event,
+with a time within a minute of the clock: a field of the right shape could carry the input in its digits, and a
+repeated field could carry it past a JSON parser, which keeps the last one.
 
 A socket only sees what is sent to it: a hook that sent the input to a second address as well would pass. So --syscalls
 runs each event once more under strace and reads the kernel's record of every system call. It allows one UDP socket, one
@@ -396,6 +397,10 @@ def main():
                 bad.append(label + ": the version, the label, the folder's keyed hash or the time is not what it should be")
             if (d["ev"], d["kind"], d["wait"]) != want or d["sid"] != hashlib.sha256(sess.encode()).hexdigest()[:16]:
                 bad.append(label + ": carried %s %s %s, wanted %s %s %s" % (d["ev"], d["kind"], d["wait"], *want))
+            word = lambda x: "null" if x is None else '"%s"' % x
+            if lines[0] != '{"v":1,"t":"%s","host":"laptop","sid":"%s","proj":"%s","ev":"%s","kind":%s,"wait":%s}' % (
+                    d["t"], hashlib.sha256(sess.encode()).hexdigest()[:16], folder, want[0], word(want[1]), word(want[2])):
+                bad.append(label + ": the first line is not, byte for byte, what this event should become (a repeated field, a space, another order)")
             if a.syscalls:
                 rec = os.path.join(tmp, "strace.txt")
                 subprocess.run(["strace", "-f", "-qq", "-s", "0", "-e", "signal=none", "-o", rec,
