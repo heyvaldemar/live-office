@@ -738,6 +738,42 @@ try {
   check('languages: French 0 and 1 are singular', langs.frPlural, ['a', 'a', 'b']);
   check('languages: the tip names the next language, round to Russian', [langs.deTip, langs.jaTip, langs.enTip, langs.ruTip],
     ['Sprache: Deutsch, als Nächstes Français (L)', '言語：日本語、次は Русский（L）', 'language: English, next Español (L)', 'язык: русский, следующий English (L)']);
+  // the canvas and the screen: a density change without a resize event, and the slow or ?q=low size at a whole number of screen pixels
+  const metrics = (w, h, d) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: d, mobile: false });
+  const load = async (q) => { await send('Page.navigate', { url: base + '/t.html' + q }); await sleep(300); for (let i = 0; i < 50 && !(await run('return !!window.ready;').catch(() => false)); i++) await sleep(200); };
+  const canvasOf = () => run(`const c = document.querySelector('canvas'); return [c.width, c.height, getComputedStyle(document.documentElement).getPropertyValue('--office-ui')];`);
+  const full = `const c = document.createElement('canvas'); c.style.cssText = 'width:100vw;height:100vh;display:block'; document.body.appendChild(c); window.v = OfficeView.create(c, {}); v.start(); return true;`;
+  await metrics(1920, 976, 1); await load('?d=1'); await run(full);
+  const at1 = await canvasOf(); await metrics(1920, 976, 2); await sleep(600);
+  check('screen: another density with the same window redraws at it', [at1, await canvasOf()], [[1920, 976, '16px'], [3840, 1952, '16px']]);
+  await load('?q=low'); await run(full);
+  check('screen: the low size is an exact half at density 2, the UI keeps its size', await canvasOf(), [1920, 976, '16px']);
+  await metrics(3840, 2160, 1); await load('?q=low&w=4k'); await run(full);
+  check('screen: the low size is an exact half on a 4K screen', (await canvasOf()).slice(0, 2), [1920, 1080]);
+  // the voices hint on phones held upright: whole in every language (two lines when one is too long), and a screen without keys asks for a tap
+  await metrics(1280, 960, 3); await load('?hint');
+  const hint = await run(`
+    const f = document.createElement('iframe'); f.style.cssText = 'width:375px;height:812px;border:0'; f.src = '/index.html?demo&still&lang=en'; document.body.appendChild(f);
+    await new Promise((res) => { f.onload = res; }); await new Promise((res) => setTimeout(res, 1500));
+    const W = f.contentWindow, C = W.CanvasRenderingContext2D.prototype, plain = C.fillText, r = { cut: [], wide: [], two: [], words: {} }, wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    let seen = []; C.fillText = function (s, x, y) { seen.push([s, x, this.measureText(s).width, this.canvas.width]); return plain.apply(this, arguments); };
+    const mm = W.matchMedia, touch = (on) => { Object.defineProperty(W.navigator, 'maxTouchPoints', { value: on ? 5 : 0, configurable: true }); W.matchMedia = on ? (q) => (/coarse/.test(q) ? { matches: true, addEventListener() {}, addListener() {} } : mm.call(W, q)) : mm; };
+    for (const [w, h] of [[375, 812], [360, 640], [320, 568]]) {
+      f.style.width = w + 'px'; f.style.height = h + 'px'; W.__office.resize();
+      for (const c of ['ru', 'en', 'es', 'de', 'fr', 'pt-BR', 'zh-CN', 'ja']) for (const on of [false, true]) {
+        W.OfficeView.setLang(c, false); touch(on); const say = W.__voiceHint(); if (w === 375) (r.words[c] = r.words[c] || []).push(say);
+        W.__office.say(say, 8000); await wait(60); seen = []; await wait(150);
+        const parts = say.split(' '), one = seen.find((q) => q[0] === say), pair = parts.map((_, i) => [parts.slice(0, i).join(' '), parts.slice(i).join(' ')]).slice(1).map((p) => p.map((s) => seen.find((q) => q[0] === s))).find((p) => p[0] && p[1]);
+        const at = [w, c, on ? 'tap' : 'key'].join(' '), got = one ? [one] : pair;
+        if (!got) r.cut.push(at); else { if (!one) r.two.push(at); if (got.some((q) => q[1] < 0 || q[1] + q[2] > q[3])) r.wide.push(at); }
+      }
+    }
+    C.fillText = plain; W.OfficeView.setLang('en', false); f.remove();
+    return r;`);
+  check('voices: the hint is whole on phones in all eight languages, never an ellipsis', [hint.cut, hint.wide], [[], []]);
+  check('voices: a line too long for a phone becomes two', [hint.two.includes('375 ru key'), hint.two.includes('375 de tap'), hint.two.includes('375 en key')], [true, true, false]);
+  check('voices: a screen without keys asks for a tap, one with keys for a key', [hint.words.en, hint.words.ru], [['voices: press any key', 'voices: tap the screen'], ['голоса: нажми любую кнопку', 'голоса: коснись экрана']]);
+  check('voices: every language has its own two hints', new Set(Object.values(hint.words).flat()).size, 16);
   console.log(failed ? failed + ' failed' : 'all passed');
 } finally {
   try { ws && ws.close(); } catch { /* closed */ }

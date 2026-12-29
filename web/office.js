@@ -429,7 +429,7 @@
     live: 'в эфире', noLink: 'нет связи с сервисом', silentSvc: 'сервис молчит', connecting: 'подключаюсь', loading: 'загружаю офис…', demo: 'демо',
     eraTag: { mainframe: 'ЭВМ', cubicles: 'Кубиклы', cozy: 'Сегодня', neon: 'Неон' }, menu: 'меню', zoomOut: 'отдалить (−, колесо)', zoomIn: 'приблизить (+, колесо)', uiSmaller: 'интерфейс мельче ([)', uiBigger: 'интерфейс крупнее (])',
     langBtn: 'RU', langTip: 'язык: русский, следующий {next} (L)', full: 'во весь экран (F)', fullExit: 'выйти из полного экрана (F, Esc)',
-    musicOn: 'включить музыку (M)', musicOff: 'выключить музыку (M)', quieter: 'тише', louder: 'громче', music: 'музыка', musicOffWord: 'выкл', tapToPlay: 'нажми любую кнопку', wireTip: 'что ушло с машин (I)', voiceOn: 'включить голоса (V)', voiceOff: 'выключить голоса (V)', voiceQuieter: 'голоса тише (↓, 2)', voiceLouder: 'голоса громче (↑, 8)', voices: 'голоса', noVoice: 'на этом устройстве нет голосов',
+    musicOn: 'включить музыку (M)', musicOff: 'выключить музыку (M)', quieter: 'тише', louder: 'громче', music: 'музыка', musicOffWord: 'выкл', tapToPlay: 'нажми любую кнопку', tapScreen: 'коснись экрана', wireTip: 'что ушло с машин (I)', voiceOn: 'включить голоса (V)', voiceOff: 'выключить голоса (V)', voiceQuieter: 'голоса тише (↓, 2)', voiceLouder: 'голоса громче (↑, 8)', voices: 'голоса', noVoice: 'на этом устройстве нет голосов',
     travelTip: 'эпохи меняются сами (Shift+T)', themeTip: 'тема и эпоха (T)', lockTitle: 'ОФИС', lockHint: 'Пароль', lockBtn: 'войти', lockWrong: 'не тот пароль', lockMany: 'много попыток, подожди пару минут', lockNet: 'нет связи с сервисом' };
   const I18N = {
     ru: { name: 'Русский', zones: Object.assign({}, ZONE_TITLES), live: Object.assign({}, LIVE), live3: Object.assign({}, LIVE3), idle: JSON.parse(JSON.stringify(IDLE_LINES)),
@@ -477,7 +477,7 @@
         live: 'live', noLink: 'no link to the service', silentSvc: 'the service is silent', connecting: 'connecting', loading: 'loading the office…', demo: 'demo',
         eraTag: { mainframe: 'Mainframe', cubicles: 'Cubicles', cozy: 'Today', neon: 'Neon' }, menu: 'menu', zoomOut: 'zoom out (−, wheel)', zoomIn: 'zoom in (+, wheel)', uiSmaller: 'smaller UI ([)', uiBigger: 'bigger UI (])',
         langBtn: 'EN', langTip: 'language: English, next {next} (L)', full: 'full screen (F)', fullExit: 'leave full screen (F, Esc)',
-        musicOn: 'play music (M)', musicOff: 'stop music (M)', quieter: 'quieter', louder: 'louder', music: 'music', musicOffWord: 'off', tapToPlay: 'press any key', wireTip: 'what left the machines (I)', voiceOn: 'voices on (V)', voiceOff: 'voices off (V)', voiceQuieter: 'voices quieter (↓, 2)', voiceLouder: 'voices louder (↑, 8)', voices: 'voices', noVoice: 'no voices on this device',
+        musicOn: 'play music (M)', musicOff: 'stop music (M)', quieter: 'quieter', louder: 'louder', music: 'music', musicOffWord: 'off', tapToPlay: 'press any key', tapScreen: 'tap the screen', wireTip: 'what left the machines (I)', voiceOn: 'voices on (V)', voiceOff: 'voices off (V)', voiceQuieter: 'voices quieter (↓, 2)', voiceLouder: 'voices louder (↑, 8)', voices: 'voices', noVoice: 'no voices on this device',
         travelTip: 'eras change by themselves (Shift+T)', themeTip: 'theme and era (T)', lockTitle: 'OFFICE', lockHint: 'Password', lockBtn: 'sign in', lockWrong: 'wrong password', lockMany: 'too many tries, wait a couple of minutes', lockNet: 'no link to the service' } },
     // more languages for the screen; the voices stay English and Russian, so these screens are read aloud in English.
     // Anything a table leaves out shows in English (withEn).
@@ -515,7 +515,7 @@
         live: 'en vivo', noLink: 'sin conexión con el servicio', silentSvc: 'el servicio no responde', connecting: 'conectando', loading: 'cargando la oficina…', demo: 'demo',
         eraTag: { mainframe: 'Mainframe', cubicles: 'Cubículos', cozy: 'Hoy', neon: 'Neón' }, menu: 'menú', zoomOut: 'alejar (−, rueda)', zoomIn: 'acercar (+, rueda)', uiSmaller: 'interfaz más pequeña ([)', uiBigger: 'interfaz más grande (])',
         langBtn: 'ES', langTip: 'idioma: español, siguiente {next} (L)', full: 'pantalla completa (F)', fullExit: 'salir de pantalla completa (F, Esc)',
-        musicOn: 'poner música (M)', musicOff: 'quitar música (M)', quieter: 'más bajo', louder: 'más alto', music: 'música', musicOffWord: 'no', tapToPlay: 'pulsa cualquier tecla',
+        musicOn: 'poner música (M)', musicOff: 'quitar música (M)', quieter: 'más bajo', louder: 'más alto', music: 'música', musicOffWord: 'no', tapToPlay: 'pulsa cualquier tecla', tapScreen: 'toca la pantalla',
         wireTip: 'lo que salió de las máquinas (I)', voiceOn: 'activar voces (V)', voiceOff: 'desactivar voces (V)', voiceQuieter: 'voces más bajo (↓, 2)', voiceLouder: 'voces más alto (↑, 8)', voices: 'voces', noVoice: 'no hay voces en este dispositivo',
         travelTip: 'las épocas cambian solas (Mayús+T)', themeTip: 'tema y época (T)', lockTitle: 'OFICINA', lockHint: 'Contraseña', lockBtn: 'entrar', lockWrong: 'contraseña incorrecta', lockMany: 'demasiados intentos, espera un par de minutos', lockNet: 'sin conexión con el servicio' } },
     de: { name: 'Deutsch',
@@ -552,7 +552,7 @@
         live: 'live', noLink: 'keine Verbindung zum Dienst', silentSvc: 'der Dienst schweigt', connecting: 'verbinde', loading: 'lade das Büro…', demo: 'Demo',
         eraTag: { mainframe: 'Großrechner', cubicles: 'Boxen', cozy: 'Heute', neon: 'Neon' }, menu: 'Menü', zoomOut: 'verkleinern (−, Rad)', zoomIn: 'vergrößern (+, Rad)', uiSmaller: 'Oberfläche kleiner ([)', uiBigger: 'Oberfläche größer (])',
         langBtn: 'DE', langTip: 'Sprache: Deutsch, als Nächstes {next} (L)', full: 'Vollbild (F)', fullExit: 'Vollbild verlassen (F, Esc)',
-        musicOn: 'Musik an (M)', musicOff: 'Musik aus (M)', quieter: 'leiser', louder: 'lauter', music: 'Musik', musicOffWord: 'aus', tapToPlay: 'eine Taste drücken',
+        musicOn: 'Musik an (M)', musicOff: 'Musik aus (M)', quieter: 'leiser', louder: 'lauter', music: 'Musik', musicOffWord: 'aus', tapToPlay: 'eine Taste drücken', tapScreen: 'Bildschirm antippen',
         wireTip: 'was die Rechner verließ (I)', voiceOn: 'Stimmen an (V)', voiceOff: 'Stimmen aus (V)', voiceQuieter: 'Stimmen leiser (↓, 2)', voiceLouder: 'Stimmen lauter (↑, 8)', voices: 'Stimmen', noVoice: 'keine Stimmen auf diesem Gerät',
         travelTip: 'Epochen wechseln von selbst (Umschalt+T)', themeTip: 'Thema und Epoche (T)', lockTitle: 'BÜRO', lockHint: 'Passwort', lockBtn: 'anmelden', lockWrong: 'falsches Passwort', lockMany: 'zu viele Versuche, warte ein paar Minuten', lockNet: 'keine Verbindung zum Dienst' } },
     fr: { name: 'Français',
@@ -589,7 +589,7 @@
         live: 'en direct', noLink: 'pas de lien avec le service', silentSvc: 'le service se tait', connecting: 'connexion', loading: 'chargement du bureau…', demo: 'démo',
         eraTag: { mainframe: 'Mainframe', cubicles: 'Open space', cozy: 'Aujourd’hui', neon: 'Néon' }, menu: 'menu', zoomOut: 'dézoomer (−, molette)', zoomIn: 'zoomer (+, molette)', uiSmaller: 'interface plus petite ([)', uiBigger: 'interface plus grande (])',
         langBtn: 'FR', langTip: 'langue : français, ensuite {next} (L)', full: 'plein écran (F)', fullExit: 'quitter le plein écran (F, Échap)',
-        musicOn: 'mettre la musique (M)', musicOff: 'couper la musique (M)', quieter: 'moins fort', louder: 'plus fort', music: 'musique', musicOffWord: 'non', tapToPlay: 'appuie sur une touche',
+        musicOn: 'mettre la musique (M)', musicOff: 'couper la musique (M)', quieter: 'moins fort', louder: 'plus fort', music: 'musique', musicOffWord: 'non', tapToPlay: 'appuie sur une touche', tapScreen: 'touche l’écran',
         wireTip: 'ce qui a quitté les machines (I)', voiceOn: 'voix activées (V)', voiceOff: 'voix coupées (V)', voiceQuieter: 'voix moins fort (↓, 2)', voiceLouder: 'voix plus fort (↑, 8)', voices: 'voix', noVoice: 'aucune voix sur cet appareil',
         travelTip: 'les époques changent d’elles-mêmes (Maj+T)', themeTip: 'thème et époque (T)', lockTitle: 'BUREAU', lockHint: 'Mot de passe', lockBtn: 'entrer', lockWrong: 'mot de passe incorrect', lockMany: 'trop d’essais, attends quelques minutes', lockNet: 'pas de lien avec le service' } },
     'pt-BR': { name: 'Português (Brasil)',
@@ -626,7 +626,7 @@
         live: 'ao vivo', noLink: 'sem conexão com o serviço', silentSvc: 'o serviço está mudo', connecting: 'conectando', loading: 'carregando o escritório…', demo: 'demo',
         eraTag: { mainframe: 'Mainframe', cubicles: 'Baias', cozy: 'Hoje', neon: 'Neon' }, menu: 'menu', zoomOut: 'afastar (−, roda)', zoomIn: 'aproximar (+, roda)', uiSmaller: 'interface menor ([)', uiBigger: 'interface maior (])',
         langBtn: 'PT', langTip: 'idioma: português, próximo {next} (L)', full: 'tela cheia (F)', fullExit: 'sair da tela cheia (F, Esc)',
-        musicOn: 'tocar música (M)', musicOff: 'parar música (M)', quieter: 'mais baixo', louder: 'mais alto', music: 'música', musicOffWord: 'não', tapToPlay: 'aperte qualquer tecla',
+        musicOn: 'tocar música (M)', musicOff: 'parar música (M)', quieter: 'mais baixo', louder: 'mais alto', music: 'música', musicOffWord: 'não', tapToPlay: 'aperte qualquer tecla', tapScreen: 'toque na tela',
         wireTip: 'o que saiu das máquinas (I)', voiceOn: 'ligar vozes (V)', voiceOff: 'desligar vozes (V)', voiceQuieter: 'vozes mais baixo (↓, 2)', voiceLouder: 'vozes mais alto (↑, 8)', voices: 'vozes', noVoice: 'nenhuma voz neste aparelho',
         travelTip: 'as épocas mudam sozinhas (Shift+T)', themeTip: 'tema e época (T)', lockTitle: 'ESCRITÓRIO', lockHint: 'Senha', lockBtn: 'entrar', lockWrong: 'senha errada', lockMany: 'tentativas demais, espere uns minutos', lockNet: 'sem conexão com o serviço' } },
     'zh-CN': { name: '简体中文',
@@ -662,7 +662,7 @@
         live: '直播中', noLink: '无法连接服务', silentSvc: '服务没有响应', connecting: '连接中', loading: '正在加载办公室…', demo: '演示',
         eraTag: { mainframe: '大型机', cubicles: '格子间', cozy: '今天', neon: '霓虹' }, menu: '菜单', zoomOut: '缩小（−，滚轮）', zoomIn: '放大（+，滚轮）', uiSmaller: '界面变小（[）', uiBigger: '界面变大（]）',
         langBtn: 'ZH', langTip: '语言：简体中文，下一个 {next}（L）', full: '全屏（F）', fullExit: '退出全屏（F，Esc）',
-        musicOn: '播放音乐（M）', musicOff: '停止音乐（M）', quieter: '小声', louder: '大声', music: '音乐', musicOffWord: '关', tapToPlay: '按任意键',
+        musicOn: '播放音乐（M）', musicOff: '停止音乐（M）', quieter: '小声', louder: '大声', music: '音乐', musicOffWord: '关', tapToPlay: '按任意键', tapScreen: '点一下屏幕',
         wireTip: '离开机器的内容（I）', voiceOn: '打开语音（V）', voiceOff: '关闭语音（V）', voiceQuieter: '语音小声（↓，2）', voiceLouder: '语音大声（↑，8）', voices: '语音', noVoice: '此设备没有语音',
         travelTip: '时代自动更替（Shift+T）', themeTip: '主题和时代（T）', lockTitle: '办公室', lockHint: '密码', lockBtn: '登录', lockWrong: '密码错误', lockMany: '尝试次数过多，请等几分钟', lockNet: '无法连接服务' } },
     ja: { name: '日本語',
@@ -698,7 +698,7 @@
         live: 'ライブ', noLink: 'サービスにつながらない', silentSvc: 'サービスが応答しない', connecting: '接続中', loading: 'オフィスを読み込み中…', demo: 'デモ',
         eraTag: { mainframe: 'メインフレーム', cubicles: 'パーティション', cozy: '今日', neon: 'ネオン' }, menu: 'メニュー', zoomOut: '縮小（−、ホイール）', zoomIn: '拡大（+、ホイール）', uiSmaller: 'UIを小さく（[）', uiBigger: 'UIを大きく（]）',
         langBtn: 'JA', langTip: '言語：日本語、次は {next}（L）', full: '全画面（F）', fullExit: '全画面を終了（F、Esc）',
-        musicOn: '音楽をかける（M）', musicOff: '音楽を止める（M）', quieter: '小さく', louder: '大きく', music: '音楽', musicOffWord: 'オフ', tapToPlay: 'どれかキーを押して',
+        musicOn: '音楽をかける（M）', musicOff: '音楽を止める（M）', quieter: '小さく', louder: '大きく', music: '音楽', musicOffWord: 'オフ', tapToPlay: 'どれかキーを押して', tapScreen: '画面をタップ',
         wireTip: 'マシンから出たもの（I）', voiceOn: '声をオン（V）', voiceOff: '声をオフ（V）', voiceQuieter: '声を小さく（↓、2）', voiceLouder: '声を大きく（↑、8）', voices: '声', noVoice: 'この端末には声がない',
         travelTip: '時代がひとりでに移り変わる（Shift+T）', themeTip: 'テーマと時代（T）', lockTitle: 'オフィス', lockHint: 'パスワード', lockBtn: 'ログイン', lockWrong: 'パスワードが違います', lockMany: '試行が多すぎます、数分待ってください', lockNet: 'サービスにつながらない' } },
   };
@@ -3503,7 +3503,7 @@
       me.resize(); pageCache.clear();
       cam.banner = { t0: performance.now(), quick: true, text: U.uiSize + uiK() };
     };
-    me.say = function (text) { cam.banner = { t0: performance.now(), quick: true, text }; };   // a short note at the top
+    me.say = function (text, ms) { cam.banner = { t0: performance.now(), quick: true, text, ms }; };   // a short note at the top, longer with ms
     me.zoomBy = function (d) { if (!camOn()) return; cam.anchor = null; zoomAt = 0; setZoom(d); };   // at the place the camera looks at
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
@@ -3635,14 +3635,21 @@
     function banner(now) {                                                 // the place the camera arrives at, like a location title in a game
       const b = cam.banner;
       if (!b) return;
-      const life = b.quick ? 1300 : 3200, age = now - b.t0;
+      const life = b.ms || (b.quick ? 1300 : 3200), age = now - b.t0;
       if (age > life || age < 0) return;
       const a = Math.min(1, age / 250, (life - age) / 400), k = uiK(), f = 8 * (k + (b.quick ? 0 : 1));
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.max(0, a);
       const col = uiOn() ? (TH.ui ? TH.ui.gold : '#5a2e10') : '#fbe9c8', maxW = vw - 12 * k;
       let lines = [{ s: b.text, f, col }], box = labelBox(lines, 'frame', k);
       if (box.w > maxW && f > 8 * k) { lines = [{ s: b.text, f: 8 * k, col }]; box = labelBox(lines, 'frame', k); }   // a phone: one size smaller
-      if (box.w > maxW) { const ff = lines[0].f; setFont(ff); lines = [{ s: fitText(b.text, maxW - (box.w - ctx.measureText(b.text).width), ff), f: ff, col }]; box = labelBox(lines, 'frame', k); }
+      if (box.w > maxW) {                                                  // still too long (a phone, German): two lines, split where the longer one is shortest
+        const w = b.text.split(' '), ff = lines[0].f;
+        for (let i = 1; i < w.length; i++) {
+          const two = [w.slice(0, i), w.slice(i)].map((x) => ({ s: x.join(' '), f: ff, col })), bx = labelBox(two, 'frame', k);
+          if (bx.w < box.w) { lines = two; box = bx; }
+        }
+      }
+      if (box.w > maxW) { lines = lines.map((l) => ({ s: fitText(l.s, maxW - 2 * box.pad.x, l.f), f: l.f, col })); box = labelBox(lines, 'frame', k); }
       drawBox(box, lines, (vw - box.w) / 2, hudH() + 4 * k - (1 - a) * 2 * k, 'frame', k, 'center');
       ctx.restore();
     }
@@ -3681,18 +3688,24 @@
       if (camOn() && scene) updateCam(dt, ts);
       draw(ts / 1000, ts);
       me.stats.frameMs = +((me.stats.frameMs || 0) * 0.9 + (performance.now() - t0) * 0.1).toFixed(2);
-      if (me.stats.frameMs > 22 && pixelCap > 2.3e6) { if (!slowSince) slowSince = ts; else if (ts - slowSince > 4000) { pixelCap = 2.3e6; slowSince = 0; me.resize(); } } else slowSince = 0;
+      if (me.stats.frameMs > 22 && pixelCap > CAP_LOW) { if (!slowSince) slowSince = ts; else if (ts - slowSince > 4000) { pixelCap = CAP_LOW; slowSince = 0; fullAt = ts + fullWait; fullWait = Math.min(3600000, fullWait * 3); me.resize(); } } else slowSince = 0;
+      // a busy minute is not for ever: the full size comes back after 2 minutes, then 6, 18… when it proves slow again
+      if (!lowAsked && pixelCap === CAP_LOW && ts > fullAt && me.stats.frameMs < 12) { pixelCap = CAP_FULL; me.resize(); }
+      if ((window.devicePixelRatio || 1) !== seenDpr) me.resize();           // moved to another screen: the density changes without a resize event
       fpsN++; if (ts - fpsT > 1000) { me.stats.fps = Math.round(fpsN * 1000 / (ts - fpsT)); fpsN = 0; fpsT = ts; }
       me.stats.frames++;
     }
 
     me.setModel = setModel;
-    let pixelCap = /[?&]q=low/.test(location.search) ? 2.3e6 : 8.5e6, slowSince = 0;
+    const CAP_LOW = 2.3e6, CAP_FULL = 8.5e6, lowAsked = /[?&]q=low/.test(location.search);
+    let pixelCap = lowAsked ? CAP_LOW : CAP_FULL, slowSince = 0, fullAt = 0, fullWait = 120000, seenDpr = 0;   // fullAt: when a slowed page tries the full size again
     me.resize = function () {
       const w = Math.max(200, canvas.clientWidth), h = Math.max(150, canvas.clientHeight);
-      // as sharp as the screen, up to 4K; ?q=low or a slow browser gives about 1080p (an exact half on a 4K screen, so pixels stay square)
-      const r = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(pixelCap / (w * h)));
-      dpr = r >= 1 ? r : 0.5;
+      // as sharp as the screen, up to 4K; ?q=low or a slow browser gives about 1080p: the screen's own density over a whole number, so
+      // pixels stay square and the UI and the rooms keep their size (1.1 on a 1920x976 window at density 2 shrank them by a tenth)
+      const own = seenDpr = window.devicePixelRatio || 1, room = Math.sqrt(pixelCap / (w * h)), r = Math.min(3, own, room);
+      const low = own / Math.max(1, Math.ceil(own / room - 0.02));
+      dpr = pixelCap === CAP_LOW ? Math.max(0.5, Math.min(3, low)) : r >= 1 ? r : 0.5;
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       vw = canvas.width; vh = canvas.height;
       try { document.documentElement.style.setProperty('--office-ui', (8 * uiK() / dpr) + 'px'); } catch (e) { /* no document styles: the canvas alone */ }

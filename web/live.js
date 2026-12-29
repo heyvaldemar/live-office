@@ -4,6 +4,9 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $('c');
   let view = null, model = null, lastMsg = 0, connected = false, build = null;
+  // a page may make no sound before the first tap or key: which one to ask for (a phone has no keys, a TV's remote has nothing else)
+  const tapWord = (H) => (navigator.maxTouchPoints > 0 && window.matchMedia && matchMedia('(pointer: coarse)').matches ? H.tapScreen : H.tapToPlay);
+  const voiceHint = window.__voiceHint = () => { const H = OfficeView.hud(); return H.voices + ': ' + tapWord(H); };
 
   function counts(m) {
     let work = 0, wait = 0, idle = 0;
@@ -171,7 +174,7 @@
     OfficeView.onLang(words);
     if (window.OfficeMusic) OfficeMusic.onChange((st) => {                    // a short note at the top: on with its volume, waiting for a key, or off
       const H = OfficeView.hud(); words();
-      view.say(H.music + ' ' + (st.on ? (st.playing ? Math.round(st.vol * 100) + '%' : H.tapToPlay) : H.musicOffWord));
+      view.say(H.music + ' ' + (st.on ? (st.playing ? Math.round(st.vol * 100) + '%' : tapWord(H)) : H.musicOffWord));
     });
     if (window.OfficeVoices) OfficeVoices.onChange((st) => {                  // on, off, or no voice on this device
       const H = OfficeView.hud(); words();
@@ -354,7 +357,13 @@
     view = OfficeView.create(canvas, { reduceMotion: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches });
     window.__office = view;
     view.onWaitStart((id) => { if (window.OfficeMusic) OfficeMusic.chime(id); });   // a soft bell when someone starts waiting for him
-    view.onSay((id, line, lang) => { if (window.OfficeVoices) OfficeVoices.say(id, line, lang); });   // and each session reads its line in its own voice
+    let askedTap = 0;
+    view.onSay((id, line, lang) => {                                         // and each session reads its line in its own voice
+      const how = window.OfficeVoices ? OfficeVoices.say(id, line, lang) : 'off';
+      if (how === 'asleep' && Date.now() - askedTap > 300000) {              // a page nobody has touched may not speak: say so instead of silence
+        askedTap = Date.now(); view.say(voiceHint(), 8000);
+      }
+    });
     view.start();
     addEventListener('resize', () => view.resize());
     addEventListener('keydown', (e) => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName || '')) return; if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') toggleFull(); else if (window.OfficeMusic && (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь')) OfficeMusic.toggle(); else if (window.OfficeVoices && (e.key === 'v' || e.key === 'V' || e.key === 'м' || e.key === 'М')) OfficeVoices.toggle();

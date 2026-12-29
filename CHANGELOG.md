@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 ## [Unreleased]
 
+- The page keeps its scale. A browser that drew slowly for a few seconds was moved to a smaller canvas at a fractional
+  density (1.1 on a 1920×976 window of a density-2 screen), so everything shrank by a tenth, its pixels turned uneven,
+  and it stayed so until a reload. The smaller canvas is now the screen's density over a whole number, and the full
+  size comes back after two calm minutes. A window moved to a screen of another density is redrawn at it.
+- A browser plays no sound on a page nobody has touched. When a session speaks and the page may not, it says so
+  (`voices: press any key`, or `tap the screen` where there are no keys), for 8 seconds, at most every five minutes,
+  in all eight languages.
+- A note at the top that is too long for a phone takes two lines instead of ending in an ellipsis.
 - The wire check asks the kernel too. It listened only on its own socket, so a hook that also sent the input to a second
   address passed it, and passed every other test. `python3 tools/wire_check.py --syscalls` runs each event under strace
   and allows one UDP socket and one send, to the address in the hook's config, and beyond that only calls that read,

@@ -13,9 +13,9 @@ No model calls, no cloud. The service is the Python standard library (asyncio): 
 
 **Get this look:** buy the LimeZu packs on itch.io ($12.50 at full price, $17.50 with the optional Exteriors) and run `tools/import_limezu.sh`. See [Art](#art).
 
-*The demo's made-up team, drawn with those packs; none of their art is in this repository. This is what ships here, free:*
+*The demo's made-up team, drawn with those packs; none of their art is in this repository. This is the look that ships here:*
 
-![The free look that ships in this repository: the same made-up team at noon](docs/screenshots/free-day.png)
+![The built-in look that ships in this repository: the same made-up team at noon](docs/screenshots/free-day.png)
 
 ## What leaves the machine
 
@@ -71,9 +71,9 @@ On the screen, `F` is fullscreen, `T` cycles the eras and `Shift+T` (the hourgla
 
 ## On a phone
 
-Held upright, a phone or a tablet gets its own layout. The top bar keeps the count of who waits for you, and the buttons go into a menu under ☰. The building fills the screen from the bar to the dialog, and the camera comes to whoever waits for you, in the free look too. The recent events sit above the dialog.
+Held upright, a phone or a tablet gets its own layout. The top bar keeps the count of who waits for you, and the buttons go into a menu under ☰. The building fills the screen from the bar to the dialog, and the camera comes to whoever waits for you, in the built-in look too. The recent events sit above the dialog.
 
-<p align="center"><img src="docs/media/phones.png" width="560" alt="Two phones held upright: the LimeZu look at dusk and the free look at noon, each with the camera on the session that waits for you"></p>
+<p align="center"><img src="docs/media/phones.png" width="560" alt="Two phones held upright: the LimeZu look at dusk and the built-in look at noon, each with the camera on the session that waits for you"></p>
 
 A TV and a monitor keep the layout they had. I checked the upright layout in headless Chrome with phone viewports of 375×812 and 390×844 and a tablet's 768×1024.
 
@@ -127,9 +127,9 @@ This covers Claude Code; I checked the formats against its 2.1 code. Codex and t
 
 Two looks of the same office.
 
-**The free look is built in.** Characters, desks and most of the furniture come from Pixel Agents (MIT, © 2026 Pablo De Lucca, based on JIK-A-4's CC0 MetroCity characters). Everything else is drawn in code: the kitchen, the meeting room and the lounge (`tools/draw_props.py`), the rooms, the light by the hour, the seasons, the holidays, the eras.
+**One look is built in.** Characters, desks and most of the furniture come from Pixel Agents (MIT, © 2026 Pablo De Lucca, based on JIK-A-4's CC0 MetroCity characters). Everything else is drawn in code: the kitchen, the meeting room and the lounge (`tools/draw_props.py`), the rooms, the light by the hour, the seasons, the holidays, the eras.
 
-![The same office and the same made-up team at noon: the free look on the left, the LimeZu look on the right](docs/media/free-vs-pack.png)
+![The same office and the same made-up team at noon: the built-in look on the left, the LimeZu look on the right](docs/media/free-vs-pack.png)
 
 The LimeZu look, the one in the GIF at the top and most of the gallery, is cut from LimeZu's 16×16 packs, which you buy on [itch.io](https://limezu.itch.io):
 
@@ -157,7 +157,7 @@ Four eras of one office: today's cozy office, neon night, the 1970s mainframe ha
 
 The hourglass beside it (`Shift+T`) turns on time travel: the eras change by themselves every 10 minutes, with a jump between them, and the theme button follows. The browser remembers it, as it remembers the era. `?travel=<minutes>` travels at that pace for one visit, and `"theme": {"default": "travel", "every_min": 15}` in the config makes it the default.
 
-![Eight views of the same office: today, the 1970s, the 1990s, neon night, four seasons, Halloween night, German on a 4K TV, and the free look beside the LimeZu one](docs/media/gallery.png)
+![Eight views of the same office: today, the 1970s, the 1990s, neon night, four seasons, Halloween night, German on a 4K TV, and the built-in look beside the LimeZu one](docs/media/gallery.png)
 
 *Every view but the left half of the last one is drawn with the LimeZu packs; all of them are the demo's made-up team.*
 
@@ -212,7 +212,7 @@ slsa-verifier verify-artifact live-office-<tag>.tar.gz \
 ```text
 hook/          live_office_hook.py, merge_settings.py, install.py
 service/       server.py, Dockerfile, compose.yml (the quick start), config.example.json
-web/           index.html, office.js (renderer), live.js, assets.js (free art), voices.js, music.js
+web/           index.html, office.js (renderer), live.js, assets.js (the built-in art), voices.js, music.js
 tts/           the speech server
 tools/         wire_check.py, init_config.py, names_local.py, import_limezu.sh, fake_events.py, capture.mjs, draw_props.py
 tests/

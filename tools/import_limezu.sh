@@ -55,7 +55,7 @@ missing=""
 [ -n "$UI" ] || missing="$missing Modern User Interface,"
 if [ -n "$missing" ]; then
   echo "not found in $SRC:${missing%,}" >&2
-  echo "nothing was written; the office keeps its free art" >&2
+  echo "nothing was written; the office keeps its built-in art" >&2
   exit 1
 fi
 echo "Modern Office Revamped: $OFFICE"
