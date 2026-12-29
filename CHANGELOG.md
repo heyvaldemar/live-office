@@ -6,8 +6,9 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 
 - The page keeps its scale. A browser that drew slowly for a few seconds was moved to a smaller canvas at a fractional
   density (1.1 on a 1920×976 window of a density-2 screen), so everything shrank by a tenth, its pixels turned uneven,
-  and it stayed so until a reload. The smaller canvas is now the screen's density over a whole number, and the full
-  size comes back after two calm minutes. A window moved to a screen of another density is redrawn at it.
+  and it stayed so until a reload. The smaller canvas is now the screen's density over a whole number. The full size
+  is tried again after 2 minutes, and only while frames are drawn fast; each time it proves slow the wait triples (6,
+  then 18 minutes), up to an hour. A window moved to a screen of another density is redrawn at it.
 - The same holds for the full size: a browser zoomed out below 100 % on a density-1 screen draws at the screen's own
   pixels (it drew at half of them, blurred), and a 5K screen gets an exact half instead of 1.5 pixels to one.
 - The first press of `+` from the whole office enlarges it. A step no larger than the whole office is skipped.
