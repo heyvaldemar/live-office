@@ -2,7 +2,7 @@
 
 All notable changes to this project are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-29
 
 - The page keeps its scale. A browser that drew slowly for a few seconds was moved to a smaller canvas at a fractional
   density (1.1 on a 1920×976 window of a density-2 screen), so everything shrank by a tenth, its pixels turned uneven,
