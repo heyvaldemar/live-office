@@ -2,8 +2,27 @@
 
 All notable changes to this project are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-29
 
+- The page keeps its scale. A browser that drew slowly for a few seconds was moved to a smaller canvas at a fractional
+  density (1.1 on a 1920×976 window of a density-2 screen), so everything shrank by a tenth, its pixels turned uneven,
+  and it stayed so until a reload. The smaller canvas is now the screen's density over a whole number. The full size
+  is tried again after 2 minutes, and only while frames are drawn fast; each time it proves slow the wait triples (6,
+  then 18 minutes), up to an hour. A window moved to a screen of another density is redrawn at it.
+- The same holds for the full size: a browser zoomed out below 100 % on a density-1 screen draws at the screen's own
+  pixels (it drew at half of them, blurred), and a 5K screen gets an exact half instead of 1.5 pixels to one.
+- One zoom for the whole office. Cmd or Ctrl with `+` and `-` moved the rooms and the browser's own zoom at once, and the
+  words around them kept their size. Now the words and the dialog go with the rooms, and in the LimeZu look the top bar
+  too: smaller with the whole office, up to half as big again up close, unchanged at the default step. Those keys no
+  longer zoom the browser where the office can zoom, and with `0` they go back to the default. Other shortcuts with Cmd,
+  Ctrl or Alt stay the browser's.
+- A− and A+ stay in the top bar. When the bar was full they hid themselves, with no way back by mouse; now the bar
+  closes the air between its buttons and takes a smaller font instead.
+- The first press of `+` from the whole office enlarges it. A step no larger than the whole office is skipped.
+- A browser plays no sound on a page nobody has touched. When a session speaks and the page may not, it says so
+  (`voices: press any key`, or `tap the screen` where there are no keys), for 8 seconds, at most every five minutes,
+  in all eight languages.
+- A note at the top that is too long for a phone takes two lines instead of ending in an ellipsis.
 - The wire check asks the kernel too. It listened only on its own socket, so a hook that also sent the input to a second
   address passed it, and passed every other test. `python3 tools/wire_check.py --syscalls` runs each event under strace
   and allows one UDP socket and one send, to the address in the hook's config, and beyond that only calls that read,
