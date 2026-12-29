@@ -829,8 +829,8 @@
         pods.push({ key: k, kind: 'desks', desks, cap: desks * 2, w: desks * 3 + 1 });
       });
       const servers = model.servers || [];
-      const hud = Math.round(hudH() / dpr);                         // the top strip belongs to the counters
-      const dlg = Math.round(bottomH() / dpr);                      // the dialog row below
+      const kr = uiK(3), hud = Math.round(hudH(kr) / dpr);          // the top strip belongs to the counters; the default step's UI, so a zoom never moves a wall
+      const dlg = Math.round(bottomH(kr) / dpr);                    // the dialog row below
       const avw = vw / dpr, avh = vh / dpr - hud - dlg;
       // the floor width: the biggest scale first, then the one that fills the screen, while pods still fill their rows
       const widest = Math.max(16, Math.max.apply(null, pods.map((p) => p.w + 2).concat([0])));
@@ -853,7 +853,7 @@
       const xl = xL * T + T / 2, xr = xR * T + T / 2;               // centre lines of the inner walls, px
       scene = { w: W, h: H, zones: [], byKey: {}, seats: [], desks: [], racks: [], coffee: [], meet: [], objs: [], wallDeco: [], windows: [],
         rugs: [], floors: [], walls: [], vwalls: [], door: { x: (xF + Math.floor(fw / 2)) * T, y: H - T + 4 }, cat: null, fire: null, fish: null, lamps: [] };
-      scene.fit = best.sc; scene.fitOff = { x: offX, y: offY };      // the whole building, for the farthest zoom
+      scene.fitRef = best.sc; scene.fit = fitScale(W, H, avw, vh / dpr - Math.round(hudH(uiK(0)) / dpr) - Math.round(bottomH(uiK(0)) / dpr)); scene.fitOff = { x: offX, y: offY };      // the whole building, for the farthest zoom
       const gw = wt, gh = ht;
       const blocked = new Uint8Array(gw * gh);
       const block = (x, y, w, h) => {
@@ -2911,11 +2911,16 @@
       if (q) v = +q[1]; else { try { const raw = localStorage.getItem('office.ui'); v = raw == null ? tv : +raw; } catch (e) { v = tv; } }
       return Math.max(-2, Math.min(4, v || 0));
     })();
-    function uiK() { return Math.max(1, (vh < 660 ? 1 : Math.max(2, Math.round(vh / 540))) + uiAdj); }
-    function hudH() { return Math.round(uiK() * 30 + vh * 0.012); }                 // the strip of counters at the top
+    // the UI goes with the zoom: at step 3 it is the screen's own size, smaller with the whole office, up to half as big again up close
+    // (a phone held upright has no room for more); never under 2 on a real screen unless A- asks. A- A+ are his own steps on top
+    function uiK(n = zoomN) {
+      const own = vh < 660 ? 1 : Math.max(2, Math.round(vh / 540)), by = camOn() ? Math.min(tall() ? 1 : 1.5, Math.pow(1.12, n - 3)) : 1;
+      return Math.max(1, Math.max(Math.min(own, 2), Math.round(own * by)) + uiAdj);
+    }
+    function hudH(k = uiK()) { return Math.round(k * 30 + vh * 0.012); }                 // the strip of counters at the top
     function tall() { return vh > vw * 1.1; }                                        // a phone or a tablet held upright
-    function dialogHeight() { return 46 * uiK() + 8; }                               // a name line and two lines of text inside the frame
-    function bottomH() { const k = uiK(); return dialogHeight() * (tall() ? 2 : 1) + (tall() ? 4 * k : 0) + 16 * Math.max(1, k - 1) + 6 * k; }   // the dialog row, the credit line, margins
+    function dialogHeight(k = uiK()) { return 46 * k + 8; }                               // a name line and two lines of text inside the frame
+    function bottomH(k = uiK()) { return dialogHeight(k) * (tall() ? 2 : 1) + (tall() ? 4 * k : 0) + 16 * Math.max(1, k - 1) + 6 * k; }   // the dialog row, the credit line, margins
 
     function uiOn() { return !!(imgs.UI_PLATE && imgs.UI_FRAME); }
     const CORNER = { UI_FRAME: 7, UI_PLATE: 4, UI_PLATE_2: 4 };              // the corner of each 9-slice piece, in its own pixels
@@ -3479,8 +3484,8 @@
     function zoomScale(n = zoomN) {
       const fit = scene.fit || 1;
       if (!n) return fit;
-      const fill = tall() && scene.h ? (vh - hudH() - bottomH()) / scene.h : 0;   // device px per art px that fill the height
-      const base = fill ? Math.max(1, fill) : Math.max(1, Math.round(fit * dpr * 1.25));
+      const fill = tall() && scene.h ? (vh - hudH(uiK(3)) - bottomH(uiK(3))) / scene.h : 0;   // device px per art px that fill the height
+      const base = fill ? Math.max(1, fill) : Math.max(1, Math.round((scene.fitRef || fit) * dpr * 1.25));
       let d = base * Math.pow(1.12, n - 3);
       if (Math.abs(d - Math.round(d)) < d * 0.05) d = Math.round(d);
       return Math.max(fit, d / dpr);
@@ -3495,9 +3500,14 @@
         if (d < 0 && same(n)) n = 0;
         while (d > 0 && n < ZMAX && same(n)) n++;
       }
+      const k0 = uiK();
       zoomN = n;
+      if (uiK() !== k0) { uiSize(); pageCache.clear(); }
       try { localStorage.setItem('office.zoomN', String(zoomN)); } catch (e) { /* a sandboxed page keeps it for the visit */ }
       cam.banner = { t0: t, quick: true, text: zoomN && scene ? U.zoom + '×' + +(zoomScale() * dpr).toFixed(2) : U.whole };
+    }
+    function uiSize() {                                                      // the page's own texts (the top bar) at the same UI pixel
+      try { document.documentElement.style.setProperty('--office-ui', (8 * uiK() / dpr) + 'px'); window.dispatchEvent(new Event('officeui')); } catch (e) { /* no document styles: the canvas alone */ }
     }
     me.langNext = function () {                                             // the next language
       const codes = Object.keys(I18N), next = setLang(codes[(codes.indexOf(LANG) + 1) % codes.length]);
@@ -3513,6 +3523,13 @@
     me.zoomBy = function (d) { if (!camOn()) return; cam.anchor = null; zoomAt = 0; setZoom(d); };   // at the place the camera looks at
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) return;
+      const typed = e.altKey && !e.metaKey && (e.key === '[' || e.key === ']');   // German, French and Spanish keyboards type the brackets with Alt or AltGr
+      if ((e.metaKey || e.ctrlKey || e.altKey) && !typed) {                  // the browser's zoom keys move the office as a whole; its other shortcuts are not ours
+        if (e.altKey || !camOn()) return;
+        if (e.key === '+' || e.key === '=') { e.preventDefault(); me.zoomBy(1); } else if (e.key === '-' || e.key === '_') { e.preventDefault(); me.zoomBy(-1); }
+        else if (e.key === '0') me.zoomBy(3 - zoomN);                        // and the browser resets its own zoom too
+        return;
+      }
       if (e.key === 'l' || e.key === 'L' || e.key === 'д' || e.key === 'Д') me.langNext();
       else if (e.key === '[' || e.key === 'х') me.uiBy(-1);
       else if (e.key === ']' || e.key === 'ъ') me.uiBy(1);
@@ -3714,7 +3731,7 @@
       dpr = Math.min(3, own / Math.max(1, Math.ceil(own / room - 0.02)));
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       vw = canvas.width; vh = canvas.height;
-      try { document.documentElement.style.setProperty('--office-ui', (8 * uiK() / dpr) + 'px'); } catch (e) { /* no document styles: the canvas alone */ }
+      uiSize();
       me.stats.canvas = vw + 'x' + vh;
       if (people.size || (model.servers || []).length) { buildScene(); people.forEach((p) => { if (p.seat && !p.leaving && p.mode !== 'walk') place(p); }); } else scene = null;
     };

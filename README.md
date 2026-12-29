@@ -69,6 +69,8 @@ The office listens on 127.0.0.1 only. To reach it from a TV on your network, set
 
 On the screen, `F` is fullscreen, `T` cycles the eras and `Shift+T` (the hourglass) turns time travel on or off. `I` opens the wire panel: the last datagrams as they arrived, their size and delay, today's counts.
 
+`+` and `-` (or the wheel) zoom the office as a whole, its words, the top bar and the dialog included, in the LimeZu look and on a phone held upright. There Cmd or Ctrl with `+` and `-` does the same instead of the browser's own zoom, and with `0` goes back to the default. A− and A+ in the top bar (`[` and `]`) size the words alone.
+
 ## On a phone
 
 Held upright, a phone or a tablet gets its own layout. The top bar keeps the count of who waits for you, and the buttons go into a menu under ☰. The building fills the screen from the bar to the dialog, and the camera comes to whoever waits for you, in the built-in look too. The recent events sit above the dialog.

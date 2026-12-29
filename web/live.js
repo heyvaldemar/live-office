@@ -104,7 +104,8 @@
       + ' body.narrow.menu #ctl { display: grid; grid-template-columns: repeat(4, auto); gap: .5em; position: fixed; top: 3.6em; right: .8em; padding: .6em; z-index: 3;'
       + ' background: #2a1d15f2; border: .2em solid #3b2416; box-shadow: 0 .4em 0 #0006; } body.narrow #ctl .gap { display: none; }'
       + ' body.lean #c-idle, body.bare #c-work { display: none; }'            // still too narrow: the resting count goes first, then the working one
-      + ' body.nobrand #hud .brand { display: none; } body.noui #ctl [data-k=ui] { display: none; }'   // a TV whose bar is full: the brand, then A− A+ (also [ and ])
+      + ' body.nobrand #hud .brand { display: none; }'   // a full bar: the brand goes, then the air between the buttons; A− A+ always stay
+      + ' body.tight #hud .chips { gap: .25em !important; } body.tight #ctl .gap { display: none; } body.tight #hud .chip, body.tight #hud #clock, body.tight #hud #live { padding-left: .3em !important; padding-right: .3em !important; } body.tight #hud #ctl .ctl.ic { padding: 0 !important; } body.tight #hud #ctl .ctl.tx { padding: 0 .15em !important; min-width: 2em; }'
       + ' #ctl [data-k=theme] { white-space: nowrap; } body.narrow #ctl [data-k=theme] { grid-column: 1 / 4; order: -2; } body.narrow #ctl [data-k=travel] { grid-column: 4; order: -1; }';   // the era and its hourglass: in the menu, the top row
     document.head.appendChild(st);
     const box = document.createElement('div'); box.id = 'ctl'; box.className = 'chips';
@@ -197,13 +198,13 @@
       fitSig = sig;
       const upright = innerHeight > innerWidth * 1.1 || innerWidth < 700;
       // each step: the classes it sets, and whether the font may then go down to its smallest (the pack's font only halves)
-      const levels = (upright ? [] : [{ c: [], small: !PIX }, { c: ['nobrand'], small: !PIX }, { c: ['nobrand', 'noui'], small: true }])
+      const levels = (upright ? [] : [{ c: [], small: !PIX }, { c: ['nobrand'], small: !PIX }, { c: ['nobrand', 'tight'], third: true, small: !PIX }, { c: ['nobrand', 'tight'], small: true }])
         .concat([{ c: ['narrow'] }, { c: ['narrow', 'lean'] }, { c: ['narrow', 'lean', 'bare'], small: true }]);
       for (let i = 0; i < levels.length; i++) {
-        ['narrow', 'lean', 'bare', 'nobrand', 'noui'].forEach((c) => document.body.classList.toggle(c, levels[i].c.indexOf(c) >= 0));
+        ['narrow', 'lean', 'bare', 'nobrand', 'tight'].forEach((c) => document.body.classList.toggle(c, levels[i].c.indexOf(c) >= 0));
         hud.style.removeProperty('font-size');
-        const base = parseFloat(getComputedStyle(hud).fontSize) || 16, step = PIX ? 8 : Math.max(1, Math.round(base / 10));
-        const floor = levels[i].small ? (PIX ? 8 : base / 2) : PIX ? base : base * 0.75;   // a count or the brand goes before the font gets small
+        const base = parseFloat(getComputedStyle(hud).fontSize) || 16, step = PIX ? 8 / view.peek().dpr : Math.max(1, Math.round(base / 10));
+        const floor = levels[i].small ? (PIX ? 8 : base / 2) : PIX ? (levels[i].third ? base * 0.6 : base) : base * 0.75;   // a count or the brand goes before the font gets small
         const over = () => [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) > hud.clientWidth - parseFloat(getComputedStyle(hud).paddingLeft) * 2 - 4;
         for (let px = base; over() && px - step >= floor;) { px -= step; hud.style.setProperty('font-size', px + 'px', 'important'); }
         if (!over()) break;
@@ -213,6 +214,7 @@
     window.__fitHud = () => { fitSig = ''; fitHud(); return parseFloat(getComputedStyle($('hud')).fontSize); };   // tests
     OfficeView.onLang(() => setTimeout(fitHud, 0));
     addEventListener('resize', () => setTimeout(fitHud, 80));
+    addEventListener('officeui', () => setTimeout(fitHud, 0));                // the zoom changed the UI pixel
     setInterval(fitHud, 1000);                                               // a new count, the clock, a step of the UI: only when the bar changed
     setTimeout(fitHud, 0);
     let quietAt = 0;
@@ -366,7 +368,7 @@
     });
     view.start();
     addEventListener('resize', () => view.resize());
-    addEventListener('keydown', (e) => { if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName || '')) return; if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') toggleFull(); else if (window.OfficeMusic && (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь')) OfficeMusic.toggle(); else if (window.OfficeVoices && (e.key === 'v' || e.key === 'V' || e.key === 'м' || e.key === 'М')) OfficeVoices.toggle();
+    addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName || ''))) return; if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') toggleFull(); else if (window.OfficeMusic && (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь')) OfficeMusic.toggle(); else if (window.OfficeVoices && (e.key === 'v' || e.key === 'V' || e.key === 'м' || e.key === 'М')) OfficeVoices.toggle();
       // the voices' own level from a TV remote too: up and down on the pad, 8 and 2 as on a number pad, and . and , on a keyboard
       else if (window.OfficeVoices && /^(ArrowUp|8|\.|ю|Ю)$/.test(e.key) && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); OfficeVoices.louder(); }
       else if (window.OfficeVoices && /^(ArrowDown|2|,|б|Б)$/.test(e.key) && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); OfficeVoices.quieter(); } });

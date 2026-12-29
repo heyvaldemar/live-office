@@ -788,6 +788,47 @@ try {
   check('voices: a line too long for a phone becomes two', [hint.two.includes('375 es key'), hint.two.includes('375 de tap'), hint.two.includes('375 en key')], [true, true, false]);
   check('voices: a screen without keys asks for a tap, one with keys for a key', [hint.words.en, hint.words.ru], [['voices: press any key', 'voices: tap the screen'], ['голоса: нажми любую кнопку', 'голоса: коснись экрана']]);
   check('voices: every language has its own two hints', new Set(Object.values(hint.words).flat()).size, 16);
+  // one zoom for the whole office: Cmd or Ctrl with + and - moves the rooms, the words over them, the bar and the dialog together, and not the browser
+  await metrics(1920, 833, 2); await load('?together');
+  const one = await run(`
+    localStorage.removeItem('office.zoomN'); localStorage.removeItem('office.ui');
+    const A = window.OFFICE_ASSETS, was = A.cozy; A.cozy = 2;
+    ${full.replace('return true;', '')}
+    v.setModel({ now: Date.now(), servers: [], people: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: 'Session ' + id, zone: 'fleet', state: 'work', action: 'edit', helpers: 0 })) }); v.advance(1);
+    const ui = () => Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--office-ui')) * 2), at = () => +(localStorage.getItem('office.zoomN') || 3);
+    const key = (k, o) => { const e = new KeyboardEvent('keydown', Object.assign({ key: k, cancelable: true }, o)); window.dispatchEvent(e); return e.defaultPrevented; };
+    const r = { start: [at(), ui()], lang: OfficeView.hud().langBtn, theme: OfficeView.theme() }, walls = v.peek().scene.w;
+    r.out = [key('-', { metaKey: true }), key('-', { ctrlKey: true }), key('-', { metaKey: true }), key('-', { metaKey: true })]; r.whole = [at(), ui()];
+    r.steps = []; for (let i = 0; i < 16; i++) { key('=', { metaKey: true }); r.steps.push(ui()); }
+    r.walls = v.peek().scene.w === walls;
+    r.zero = [key('0', { metaKey: true }), at(), ui()];
+    key('l', { metaKey: true }); key('t', { ctrlKey: true }); r.same = r.lang === OfficeView.hud().langBtn && r.theme === OfficeView.theme();
+    key('[', { altKey: true, ctrlKey: true }); r.typed = [ui()]; key(']', { altKey: true }); r.typed.push(ui()); key('[', { metaKey: true }); r.typed.push(ui());
+    A.cozy = was; localStorage.removeItem('office.zoomN'); localStorage.removeItem('office.ui');
+    return r;`);
+  check('zoom: Cmd and Ctrl with - go out to the whole office with smaller words, and the browser does not zoom', [one.start, one.out, one.whole], [[3, 24], [true, true, true, true], [0, 16]]);
+  check('zoom: closer, the words only grow, up to half as big again; the walls stay', [one.steps.every((x, i) => !i || x >= one.steps[i - 1]), one.steps[one.steps.length - 1], one.walls], [true, 40, true]);
+  check('zoom: Cmd+0 is the default step again and still the browser\'s own', one.zero, [false, 3, 24]);
+  check('zoom: Cmd+L and Ctrl+T stay the browser\'s', one.same, true);
+  check('bar: [ and ] size the words on keyboards that type them with Alt or AltGr too; Cmd+[ stays the browser\'s', one.typed, [16, 24, 24]);
+  // A- and A+ stay in the bar in every language and at every size they set, on one line
+  await metrics(1920, 1080, 1); await load('?bar');
+  const bars = await run(`
+    localStorage.removeItem('office.ui'); localStorage.removeItem('office.zoomN');
+    const f = document.createElement('iframe'); f.style.cssText = 'width:1920px;height:1080px;border:0'; f.src = '/index.html?demo&still&lang=en'; document.body.appendChild(f);
+    await new Promise((res) => { f.onload = res; }); await new Promise((res) => setTimeout(res, 1500));
+    const W = f.contentWindow, D = f.contentDocument, hud = D.getElementById('hud'), r = { bad: [], font: [] }, wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const ab = () => [...D.querySelectorAll('#ctl button[data-k=ui]')], ok = (at) => { const px = W.__fitHud();
+      if (ab().length !== 2 || !ab().every((x) => x.getClientRects().length) || [...hud.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) > hud.clientWidth) r.bad.push(at); return px; };
+    for (const c of ['ru', 'en', 'es', 'de', 'fr', 'pt-BR', 'zh-CN', 'ja']) { W.OfficeView.setLang(c, false); await wait(60); r.font.push(ok(c)); }
+    for (const c of ['de', 'pt-BR']) { W.OfficeView.setLang(c, false); await wait(60); const px = ok(c);
+      for (let i = 0; i < 5; i++) { ab()[1].click(); await wait(60); ok(c + ' A+' + i); }
+      for (let i = 0; i < 7; i++) { ab()[0].click(); await wait(60); ok(c + ' A-' + i); }
+      ab()[1].click(); ab()[1].click(); await wait(60); if (ok(c + ' back') !== px) r.bad.push(c + ' size back'); }
+    W.OfficeView.setLang('en', false); localStorage.removeItem('office.ui'); f.remove();
+    return r;`);
+  check('bar: A- and A+ stay on its one line at 1080p in all eight languages, pressed to both limits and back', bars.bad, []);
+  check('bar: its words keep the default 16 px at 1080p in every language', bars.font, Array(8).fill(16));
   console.log(failed ? failed + ' failed' : 'all passed');
 } finally {
   try { ws && ws.close(); } catch { /* closed */ }
