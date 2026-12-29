@@ -69,7 +69,7 @@ The office listens on 127.0.0.1 only. To reach it from a TV on your network, set
 
 On the screen, `F` is fullscreen, `T` cycles the eras and `Shift+T` (the hourglass) turns time travel on or off. `I` opens the wire panel: the last datagrams as they arrived, their size and delay, today's counts.
 
-`+` and `-` (or the wheel) zoom the office as a whole, its words, the top bar and the dialog included, in the LimeZu look and on a phone held upright. There Cmd or Ctrl with `+` and `-` does the same instead of the browser's own zoom, and with `0` goes back to the default. A− and A+ in the top bar (`[` and `]`) size the words alone.
+`+` and `-` (or the wheel) zoom the office together with its words and the dialog, in the LimeZu look and, in both looks, on a phone held upright; the LimeZu look's top bar goes with them. There Cmd or Ctrl with `+` and `-` does the same instead of the browser's own zoom, and with `0` goes back to the default. A− and A+ in the top bar (`[` and `]`) size the words alone.
 
 ## On a phone
 

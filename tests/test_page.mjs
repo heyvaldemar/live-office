@@ -825,10 +825,11 @@ try {
       for (let i = 0; i < 5; i++) { ab()[1].click(); await wait(60); ok(c + ' A+' + i); }
       for (let i = 0; i < 7; i++) { ab()[0].click(); await wait(60); ok(c + ' A-' + i); }
       ab()[1].click(); ab()[1].click(); await wait(60); if (ok(c + ' back') !== px) r.bad.push(c + ' size back'); }
-    W.OfficeView.setLang('en', false); localStorage.removeItem('office.ui'); f.remove();
+    r.pack = !!(W.OFFICE_ASSETS.furniture || {}).UI_B_PLUS; W.OfficeView.setLang('en', false); localStorage.removeItem('office.ui'); f.remove();
     return r;`);
   check('bar: A- and A+ stay on its one line at 1080p in all eight languages, pressed to both limits and back', bars.bad, []);
-  check('bar: its words keep the default 16 px at 1080p in every language', bars.font, Array(8).fill(16));
+  // the pack's bar is 16 px at 1080p; the built-in look's starts at 2.5 % of the window's height and goes down by tenths, to 15 px here in most languages
+  check('bar: its words keep their default size at 1080p in every language (16 px with the pack, 15 or more without)', bars.font.filter((px) => (bars.pack ? px !== 16 : px < 15)), []);
   console.log(failed ? failed + ' failed' : 'all passed');
 } finally {
   try { ws && ws.close(); } catch { /* closed */ }

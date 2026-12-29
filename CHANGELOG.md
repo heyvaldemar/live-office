@@ -12,9 +12,10 @@ All notable changes to this project are recorded here. Versions follow [Semantic
 - The same holds for the full size: a browser zoomed out below 100 % on a density-1 screen draws at the screen's own
   pixels (it drew at half of them, blurred), and a 5K screen gets an exact half instead of 1.5 pixels to one.
 - One zoom for the whole office. Cmd or Ctrl with `+` and `-` moved the rooms and the browser's own zoom at once, and the
-  words around them kept their size. Now the words, the top bar and the dialog go with the rooms: smaller with the whole
-  office, up to half as big again up close, unchanged at the default step. Those keys no longer zoom the browser where
-  the office can zoom, and with `0` they go back to the default. Other shortcuts with Cmd, Ctrl or Alt stay the browser's.
+  words around them kept their size. Now the words and the dialog go with the rooms, and in the LimeZu look the top bar
+  too: smaller with the whole office, up to half as big again up close, unchanged at the default step. Those keys no
+  longer zoom the browser where the office can zoom, and with `0` they go back to the default. Other shortcuts with Cmd,
+  Ctrl or Alt stay the browser's.
 - A− and A+ stay in the top bar. When the bar was full they hid themselves, with no way back by mouse; now the bar
   closes the air between its buttons and takes a smaller font instead.
 - The first press of `+` from the whole office enlarges it. A step no larger than the whole office is skipped.
