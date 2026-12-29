@@ -750,6 +750,20 @@ try {
   check('screen: the low size is an exact half at density 2, the UI keeps its size', await canvasOf(), [1920, 976, '16px']);
   await metrics(3840, 2160, 1); await load('?q=low&w=4k'); await run(full);
   check('screen: the low size is an exact half on a 4K screen', (await canvasOf()).slice(0, 2), [1920, 1080]);
+  await metrics(2133, 1200, 0.9); await load('?w=90'); await run(full);
+  check('screen: a browser zoomed out to 90 % is drawn at the screen\'s own pixels', (await canvasOf()).slice(0, 2), [1920, 1080]);
+  await metrics(2560, 1440, 2); await load('?w=5k'); await run(full);
+  check('screen: a 5K screen, over the cap, gets an exact half', (await canvasOf()).slice(0, 2), [2560, 1440]);
+  // zoom: from the whole building the first press must show something, and the way back ends at the whole building
+  await metrics(1920, 833, 2); await load('?zoom=0');
+  const zoom = await run(`
+    ${full.replace('return true;', '')}
+    v.setModel({ now: Date.now(), servers: [], people: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: 'Session ' + id, zone: 'fleet', state: 'work', action: 'edit', helpers: 0 })) }); v.advance(1);
+    const A = window.OFFICE_ASSETS, was = A.cozy, step = (d) => { A.cozy = 2; v.zoomBy(d); A.cozy = was; return +localStorage.getItem('office.zoomN'); };
+    const k = v.peek(), fit = k.scene.fit, size = (n) => { let d = Math.max(1, Math.round(fit * k.dpr * 1.25)) * Math.pow(1.12, n - 3); if (Math.abs(d - Math.round(d)) < d * 0.05) d = Math.round(d); return Math.max(fit, d / k.dpr); };
+    const up = step(1), back = step(-1); localStorage.removeItem('office.zoomN');
+    return [size(up) > fit * 1.005, up === 1 || size(up - 1) <= fit * 1.005, back];`);
+  check('zoom: the first press from the whole building enlarges it, by the smallest step that does; back is the whole building', zoom, [true, true, 0]);
   // the voices hint on phones held upright: whole in every language (two lines when one is too long), and a screen without keys asks for a tap
   await metrics(1280, 960, 3); await load('?hint');
   const hint = await run(`
@@ -771,7 +785,7 @@ try {
     C.fillText = plain; W.OfficeView.setLang('en', false); f.remove();
     return r;`);
   check('voices: the hint is whole on phones in all eight languages, never an ellipsis', [hint.cut, hint.wide], [[], []]);
-  check('voices: a line too long for a phone becomes two', [hint.two.includes('375 ru key'), hint.two.includes('375 de tap'), hint.two.includes('375 en key')], [true, true, false]);
+  check('voices: a line too long for a phone becomes two', [hint.two.includes('375 es key'), hint.two.includes('375 de tap'), hint.two.includes('375 en key')], [true, true, false]);
   check('voices: a screen without keys asks for a tap, one with keys for a key', [hint.words.en, hint.words.ru], [['voices: press any key', 'voices: tap the screen'], ['голоса: нажми любую кнопку', 'голоса: коснись экрана']]);
   check('voices: every language has its own two hints', new Set(Object.values(hint.words).flat()).size, 16);
   console.log(failed ? failed + ' failed' : 'all passed');

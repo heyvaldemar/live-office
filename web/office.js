@@ -3476,12 +3476,12 @@
       if (v == null || isNaN(v)) return 3;
       return v > ZMAX ? (v >= 28 ? 2 : v >= 22 ? 3 : v >= 17 ? 6 : 9) : v;      // the old ?zoom=<tiles> still works
     })(), zoomAt = 0;
-    function zoomScale() {
+    function zoomScale(n = zoomN) {
       const fit = scene.fit || 1;
-      if (!zoomN) return fit;
+      if (!n) return fit;
       const fill = tall() && scene.h ? (vh - hudH() - bottomH()) / scene.h : 0;   // device px per art px that fill the height
       const base = fill ? Math.max(1, fill) : Math.max(1, Math.round(fit * dpr * 1.25));
-      let d = base * Math.pow(1.12, zoomN - 3);
+      let d = base * Math.pow(1.12, n - 3);
       if (Math.abs(d - Math.round(d)) < d * 0.05) d = Math.round(d);
       return Math.max(fit, d / dpr);
     }
@@ -3489,7 +3489,13 @@
       const t = performance.now();
       if (t - zoomAt < 90) return;                                           // a wheel sends many ticks
       zoomAt = t;
-      zoomN = Math.max(0, Math.min(ZMAX, zoomN + d));
+      let n = Math.max(0, Math.min(ZMAX, zoomN + d));
+      if (scene) {                                                           // a step no larger than the whole building is not a step: the press would change nothing
+        const same = (i) => zoomScale(i) <= zoomScale(0) * 1.005;
+        if (d < 0 && same(n)) n = 0;
+        while (d > 0 && n < ZMAX && same(n)) n++;
+      }
+      zoomN = n;
       try { localStorage.setItem('office.zoomN', String(zoomN)); } catch (e) { /* a sandboxed page keeps it for the visit */ }
       cam.banner = { t0: t, quick: true, text: zoomN && scene ? U.zoom + '×' + +(zoomScale() * dpr).toFixed(2) : U.whole };
     }
@@ -3701,11 +3707,11 @@
     let pixelCap = lowAsked ? CAP_LOW : CAP_FULL, slowSince = 0, fullAt = 0, fullWait = 120000, seenDpr = 0;   // fullAt: when a slowed page tries the full size again
     me.resize = function () {
       const w = Math.max(200, canvas.clientWidth), h = Math.max(150, canvas.clientHeight);
-      // as sharp as the screen, up to 4K; ?q=low or a slow browser gives about 1080p: the screen's own density over a whole number, so
-      // pixels stay square and the UI and the rooms keep their size (1.1 on a 1920x976 window at density 2 shrank them by a tenth)
-      const own = seenDpr = window.devicePixelRatio || 1, room = Math.sqrt(pixelCap / (w * h)), r = Math.min(3, own, room);
-      const low = own / Math.max(1, Math.ceil(own / room - 0.02));
-      dpr = pixelCap === CAP_LOW ? Math.max(0.5, Math.min(3, low)) : r >= 1 ? r : 0.5;
+      // as sharp as the screen, up to 4K; ?q=low or a slow browser gives about 1080p. Over the cap it is the screen's own density over a whole
+      // number, so pixels stay square and the UI and the rooms keep their size (1.1 on a 1920x976 window at density 2 shrank them by a tenth);
+      // under it the density itself, below 1 too: a browser zoomed out to 90 % drew at 0.5, blurred over 1.8 screen pixels
+      const own = seenDpr = window.devicePixelRatio || 1, room = Math.sqrt(pixelCap / (w * h));
+      dpr = Math.min(3, own / Math.max(1, Math.ceil(own / room - 0.02)));
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       vw = canvas.width; vh = canvas.height;
       try { document.documentElement.style.setProperty('--office-ui', (8 * uiK() / dpr) + 'px'); } catch (e) { /* no document styles: the canvas alone */ }

@@ -8,6 +8,9 @@ All notable changes to this project are recorded here. Versions follow [Semantic
   density (1.1 on a 1920×976 window of a density-2 screen), so everything shrank by a tenth, its pixels turned uneven,
   and it stayed so until a reload. The smaller canvas is now the screen's density over a whole number, and the full
   size comes back after two calm minutes. A window moved to a screen of another density is redrawn at it.
+- The same holds for the full size: a browser zoomed out below 100 % on a density-1 screen draws at the screen's own
+  pixels (it drew at half of them, blurred), and a 5K screen gets an exact half instead of 1.5 pixels to one.
+- The first press of `+` from the whole office enlarges it. A step no larger than the whole office is skipped.
 - A browser plays no sound on a page nobody has touched. When a session speaks and the page may not, it says so
   (`voices: press any key`, or `tap the screen` where there are no keys), for 8 seconds, at most every five minutes,
   in all eight languages.
